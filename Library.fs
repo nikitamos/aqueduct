@@ -7,6 +7,7 @@ type SystemList<'a> = System.Collections.Generic.List<'a>
 module Say =
     let uncurry f (a, b) = f a b
     let curry f a b = f (a, b)
+    let flip f a b = f b a
 
     type NodeType =
         | Terminal of Node Option
@@ -36,17 +37,21 @@ module Say =
         match prev.Type with
         | Terminal cons ->
             { prev with
-                Type = Terminal(Some next) }
-        | Io cons -> { prev with Type = Io(mkCons next cons prev) }
+                Type = Terminal(traverseToEnd next cons) }
+        | Io cons ->
+            { prev with
+                Type = Io(traverseToEnd next cons) }
         | Process cons ->
             { prev with
-                Type = Process(mkCons next cons prev) }
+                Type = Process(traverseToEnd next cons) }
         | Decision(l, r, conv) ->
             { prev with
-                Type = Decision(l, r, mkCons next conv prev) }
+                Type = Decision(l, r, traverseToEnd next conv) }
         | _ -> failwith "unable to continue non-unary node"
 
-    and mkCons next cons n = (Option.map nodeCons cons |> Option.map (fun x -> x next)) +? n
+    // if cons is Some(cons2)
+    and traverseToEnd next cons =
+        Option.map (flip nodeCons next) cons +? next
 
     // [<System.Flags>]
     type NodeRelativeLocation =
@@ -90,7 +95,9 @@ module Say =
         constructInfo n location par |> writeNode writer
 
         match n.Type with
-        | Terminal cons ->
+        | Terminal cons
+        | Io cons
+        | Process cons ->
             match cons with
             | Some(next) ->
                 serializeNode writer next (Some [ NodeRelativeLocation.Below ]) n.Id
@@ -110,16 +117,17 @@ module Say =
             let AddNode ty id text =
                 nodes <- list.Cons({ Id = id; Text = text; Type = ty }, nodes)
 
-            let wmap (x: Node) (y: Node)=
+            let wmap (x: Node) (y: Node) =
                 System.Console.WriteLine($"{x.Id} {y.Id} {x.Text} {y.Text}")
                 nodeCons x y
+
             member _.Collapse = List.reduce (wmap) nodes
-            member _.AddProcess = AddNode (Process None) (nextId())
-            member _.AddIo = AddNode (Io None) (nextId())
-            member _.AddTerminal = AddNode (Terminal None) (nextId())
+            member _.AddProcess = AddNode (Process None) (nextId ())
+            member _.AddIo = AddNode (Io None) (nextId ())
+            member _.AddTerminal = AddNode (Terminal None) (nextId ())
 
             member _.AddDecision (l: FlowchartRecorder) (r: FlowchartRecorder) =
-                AddNode (Decision(l.Collapse, r.Collapse, None)) (nextId())
+                AddNode (Decision(l.Collapse, r.Collapse, None)) (nextId ())
 
         // member _.Serialize () =
 
