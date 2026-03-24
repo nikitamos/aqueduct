@@ -66,31 +66,34 @@ module Flowcharts =
             let maxProperDepth =
                 1L + max (Option.map getDepth l -? 0L) (Option.map getDepth r -? 0L)
 
+            System.Console.WriteLine(maxProperDepth)
+
             { node with
-                Type = Decision(l, r, cons) // TODO: fix depth calculation
-                LeftWidth = Option.map (fun x -> x.LeftWidth) cons -? 0L
-                RightWidth = Option.map (fun x -> x.RightWidth + 1L) cons -? 1L
+                Type = Decision(l, r, cons) // TODO: fix depth calculation; include left and right trees to the depth calculation
+                LeftWidth = Option.map getLeftWidth cons -? 0L |> max <| Option.map getFullWidth l -? 0L
+                RightWidth =
+                    Option.map (fun x -> x.RightWidth + 1L) cons -? 1L |> max
+                    <| Option.map getFullWidth r -? 0L + 1L
                 TreeDepth = Option.map ((+) maxProperDepth << getDepth) cons -? maxProperDepth }
 
     let rec nodeCons next prev =
         let mutable newCont = None
 
         match prev.Type with
-        | Terminal cons ->
-            newCont <- traverseToEnd next cons
-            { prev with Type = Terminal(newCont) }
-        | Io cons ->
-            newCont <- traverseToEnd next cons
-            { prev with Type = Io(newCont) }
-        | Process cons ->
-            newCont <- traverseToEnd next cons
-            { prev with Type = Process(newCont) }
-        | Decision(l, r, conv) ->
-            let newCont = traverseToEnd next conv
+        | Terminal cons -> updateCons prev <| traverseToEnd next cons
+        // { prev with Type = Terminal(newCont) }
+        | Io cons -> updateCons prev <| traverseToEnd next cons
+        // newCont <- traverseToEnd next cons
+        // { prev with Type = Io(newCont) }
+        | Process cons -> updateCons prev <| traverseToEnd next cons
+        // newCont <- traverseToEnd next cons
+        // { prev with Type = Process(newCont) }
+        | Decision(l, r, conv) -> updateCons prev <| traverseToEnd next conv
+        // let newCont = traverseToEnd next conv
 
-            { prev with
-                Type = Decision(l, r, newCont)
-                RightWidth = newCont.Value.RightWidth + 1L } // TODO: proper map
+        // { prev with
+        //     Type = Decision(l, r, newCont)
+        //     RightWidth = newCont.Value.RightWidth + 1L } // TODO: proper map
         | _ -> failwith "unable to continue non-unary node"
 
     // if cons is Some(cons2)
@@ -223,17 +226,21 @@ module Flowcharts =
                     match leftBottom, rightBottom with
                     | Some(l), Some(r) ->
                         if l.TreeDepth > r.TreeDepth then
-                            leftBottom, (below (l.TreeDepth+1L), n.Id)
+                            leftBottom, (below (l.TreeDepth + 1L), n.Id)
                         else
-                            rightBottom, (below (r.TreeDepth+1L), n.Id)
-                    | None, Some(r) -> leftBottom, (below (r.TreeDepth+1L), n.Id)
-                    | Some(l), None -> rightBottom, (below (l.TreeDepth+1L), n.Id)
+                            rightBottom, (below (r.TreeDepth + 1L), n.Id)
+                    | None, Some(r) -> leftBottom, (below (r.TreeDepth + 1L), n.Id)
+                    | Some(l), None -> rightBottom, (below (l.TreeDepth + 1L), n.Id)
                     | None, None -> None, (below 1, n.Id)
 
-                let consBottom = uncurry (serializeNode writer cons) x
+                let consBottom =
+                    uncurry
+                        (serializeNode writer cons)
+                        (below (Option.map ((-) n.TreeDepth << getDepth) cons -? 0L + 1L), n.Id)
 
                 // TODO: draw from the lowest node in the tree!
-                addConnection writer Arrow Straight n cons |> ignore
+                Option.map (fun src -> addConnection writer Arrow Straight src cons) l |> ignore
+                Option.map (fun src -> addConnection writer Arrow Straight src cons) r |> ignore
                 Option.orElse branchBottom consBottom
 
 open Flowcharts
@@ -259,13 +266,10 @@ type public FlowchartRecorder() =
                     nodes
                 )
 
-        let wmap (x: Node) (y: Node) =
-            System.Console.WriteLine($"{x.Id} {y.Id} {x.Text} {y.Text}")
-            nodeCons x y
 
         member _.Collapse =
             try
-                List.reduce (wmap) nodes |> Some
+                List.reduce nodeCons nodes |> Some
             with :? System.ArgumentException ->
                 None
 
@@ -275,6 +279,9 @@ type public FlowchartRecorder() =
 
         member _.AddDecision (l: FlowchartRecorder) (r: FlowchartRecorder) =
             AddNode (Decision(l.Collapse, r.Collapse, None)) (nextId ())
+
+        member this.Serialize(writer: TextWriter) =
+            serializeNode writer (this.Collapse) None 0UL
 
     // member _.Serialize () =
 
