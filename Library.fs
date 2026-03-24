@@ -8,6 +8,7 @@ module Flowcharts =
     let uncurry f (a, b) = f a b
     let curry f a b = f (a, b)
     let flip f a b = f b a
+    let shift3 f a b c = f c a b
 
     type NodeType =
         | Terminal of Node Option
@@ -62,7 +63,8 @@ module Flowcharts =
                 RightWidth = Option.map (fun x -> x.RightWidth) cons -? 0L
                 TreeDepth = Option.map ((+) 1UL << getDepth) cons -? 1UL }
         | Decision(l, r, _) ->
-            let maxProperDepth = 1UL + max (Option.map getDepth l -? 0UL) (Option.map getDepth r -? 0UL)
+            let maxProperDepth =
+                1UL + max (Option.map getDepth l -? 0UL) (Option.map getDepth r -? 0UL)
 
             { node with
                 Type = Decision(l, r, cons) // TODO: fix depth calculation
@@ -97,10 +99,10 @@ module Flowcharts =
 
     // [<System.Flags>]
     type NodeRelativeLocation =
-        | Left = 1
-        | Right = 2
-        | Above = 4
-        | Below = 8
+        | left = 1
+        | right = 2
+        | above = 4
+        | below = 8
 
     let location (w: TextWriter) (l: NodeRelativeLocation seq) relativeId =
         w.Write(System.String.Join(" ", l))
@@ -110,7 +112,7 @@ module Flowcharts =
         { Id: uint64
           Text: string
           TikzType: string
-          Location: Option<NodeRelativeLocation seq * uint64> }
+          Location: Option<NodeRelativeLocation list * uint64> }
 
     let writeNode (w: TextWriter) info =
         w.Write $@"\node (n{info.Id}) [{info.TikzType}"
@@ -121,7 +123,7 @@ module Flowcharts =
             location w loc rel
         | None -> ()
 
-        w.WriteLine $"] {info.Text};"
+        w.WriteLine $"] {{{info.Text}}};"
 
     let constructInfo (node: Node) location rel =
         { Id = node.Id
@@ -132,7 +134,40 @@ module Flowcharts =
     let addLine (writer: TextWriter) src dest =
         writer.WriteLine $"\draw [line] (n{src}) -- (n{dest});"
 
+    type Connection =
+        | Line
+        | Arrow
+        | DotArrow
+
+    type ArrowShape =
+        | Straight
+        | LeftDown
+        | UpRight
+
+    let connectionRepr =
+        function
+        | Line -> "line"
+        | Arrow -> "arrow"
+        | DotArrow -> "dothead"
+
+    let arrowShapeRepr =
+        function
+        | Straight -> "--"
+        | LeftDown -> "-|"
+        | UpRight -> "|-"
+
+    let inline addConnection (w: TextWriter) conn shape (src: Node) (dst: Node option) =
+        Option.map
+            (fun (dst: Node) ->
+                w.WriteLine $"\draw [{connectionRepr conn}] (n{src.Id}) {arrowShapeRepr shape} (n{dst.Id});")
+            dst
+    let inline place loc (par: Node) =
+        (loc, par.Id)
+
     let rec serializeNode (writer: TextWriter) n location par =
+        let below = Some [NodeRelativeLocation.below]
+        let belowRight = Some [ NodeRelativeLocation.below; NodeRelativeLocation.right ]
+        let belowLeft = Some [NodeRelativeLocation.below; NodeRelativeLocation.left]
         match n with
         | None -> ()
         | Some n ->
@@ -143,11 +178,28 @@ module Flowcharts =
             | Terminal cons
             | Io cons
             | Process cons ->
-                match cons with
-                | Some(next) ->
-                    serializeNode writer (Some next) (Some [ NodeRelativeLocation.Below ]) n.Id
-                    addLine writer n.Id next.Id
-                | _ -> ()
+                serializeNode writer cons below n.Id
+                Option.map (fun (next: Node) -> addLine writer n.Id next.Id) cons |> ignore
+            | Decision(l, r, cons) ->
+                let leftShift = Option.map getRightWidth l -? 0L
+                let rightShift = Option.map getLeftWidth r -? 0L + 1L
+                serializeNode writer l  below n.Id
+                serializeNode writer r belowRight n.Id
+                addConnection writer Arrow Straight n l |> ignore
+                addConnection writer Arrow LeftDown n r |> ignore
+
+                // cons must be placed under the longest subtree
+                // TODO: place by grid or traverse the tree
+                uncurry (serializeNode writer cons) <| 
+                match l, r with
+                | Some(l), Some(r) -> if l.TreeDepth > r.TreeDepth then below, l.Id else belowLeft, r.Id
+                | None, Some(r) -> belowLeft, r.Id
+                | Some(l), None -> below, l.Id
+                | None, None -> below, n.Id
+
+                // TODO: draw from the lowest node in the tree!
+                addConnection writer Arrow Straight n cons |> ignore
+                ()
 
 open Flowcharts
 
