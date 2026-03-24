@@ -39,10 +39,11 @@ module Flowcharts =
     let (-?) opt dflt = Option.defaultValue dflt opt
     let getLeftWidth x = x.LeftWidth
     let getRightWidth x = x.RightWidth
-    let getFullWidth x = x.RightWidth - x.LeftWidth + 1L
+    let getFullWidth x = x.RightWidth + x.LeftWidth + 1L
     let getDepth x = x.TreeDepth
 
     let inline updateCons node cons =
+        System.Console.WriteLine $"updateCons {node.Id}"
         match node.Type with
         | Terminal _ ->
             { node with
@@ -65,15 +66,15 @@ module Flowcharts =
         | Decision(l, r, _) ->
             let maxProperDepth =
                 1L + max (Option.map getDepth l -? 0L) (Option.map getDepth r -? 0L)
-
             System.Console.WriteLine(maxProperDepth)
+
 
             { node with
                 Type = Decision(l, r, cons) // TODO: fix depth calculation; include left and right trees to the depth calculation
                 LeftWidth = Option.map getLeftWidth cons -? 0L |> max <| Option.map getFullWidth l -? 0L
                 RightWidth =
-                    Option.map (fun x -> x.RightWidth + 1L) cons -? 1L |> max
-                    <| Option.map getFullWidth r -? 0L + 1L
+                    (Option.map (fun x -> x.RightWidth + 1L) cons -? 1L) |> max
+                    <| (Option.map getFullWidth r -? 0L + 1L)
                 TreeDepth = Option.map ((+) maxProperDepth << getDepth) cons -? maxProperDepth }
 
     let rec nodeCons next prev =
@@ -265,20 +266,31 @@ type public FlowchartRecorder() =
                       TreeDepth = 1L },
                     nodes
                 )
-
+        let wmap x y =
+            let r = nodeCons x y
+            System.Console.WriteLine($"wmap: {x.Id} {y.Id}")
+            r
 
         member _.Collapse =
             try
-                List.reduce nodeCons nodes |> Some
+                List.reduce wmap nodes |> Some
             with :? System.ArgumentException ->
+                System.Console.Error.WriteLine("ERROR REDUCING!")
                 None
 
-        member _.AddProcess = AddNode (Process None) (nextId ())
-        member _.AddIo = AddNode (Io None) (nextId ())
-        member _.AddTerminal = AddNode (Terminal None) (nextId ())
+        member this.AddProcess text =
+            AddNode (Process None) (nextId ()) text
+            this
+        member this.AddIo text =
+            AddNode (Io None) (nextId ()) text
+            this
+        member this.AddTerminal text =
+            AddNode (Terminal None) (nextId ()) text
+            this
 
-        member _.AddDecision (l: FlowchartRecorder) (r: FlowchartRecorder) =
-            AddNode (Decision(l.Collapse, r.Collapse, None)) (nextId ())
+        member this.AddDecision (l: FlowchartRecorder) (r: FlowchartRecorder) text =
+            AddNode (Decision(l.Collapse, r.Collapse, None)) (nextId ()) text
+            this
 
         member this.Serialize(writer: TextWriter) =
             serializeNode writer (this.Collapse) None 0UL
