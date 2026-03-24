@@ -25,7 +25,7 @@ module Flowcharts =
           Type: NodeType
           RightWidth: int64
           LeftWidth: int64
-          TreeDepth: uint64 }
+          TreeDepth: int64 }
 
     let nodeTypeTikz =
         function
@@ -49,22 +49,22 @@ module Flowcharts =
                 Type = Terminal cons
                 LeftWidth = Option.map (fun x -> x.LeftWidth) cons -? 0L
                 RightWidth = Option.map (fun x -> x.RightWidth) cons -? 0L
-                TreeDepth = Option.map ((+) 1UL << getDepth) cons -? 1UL }
+                TreeDepth = Option.map ((+) 1L << getDepth) cons -? 1L }
         | Io _ ->
             { node with
                 Type = Io cons
                 LeftWidth = Option.map (fun x -> x.LeftWidth) cons -? 0L
                 RightWidth = Option.map (fun x -> x.RightWidth) cons -? 0L
-                TreeDepth = Option.map ((+) 1UL << getDepth) cons -? 1UL }
+                TreeDepth = Option.map ((+) 1L << getDepth) cons -? 1L }
         | Process _ ->
             { node with
                 Type = Process cons
                 LeftWidth = Option.map (fun x -> x.LeftWidth) cons -? 0L
                 RightWidth = Option.map (fun x -> x.RightWidth) cons -? 0L
-                TreeDepth = Option.map ((+) 1UL << getDepth) cons -? 1UL }
+                TreeDepth = Option.map ((+) 1L << getDepth) cons -? 1L }
         | Decision(l, r, _) ->
             let maxProperDepth =
-                1UL + max (Option.map getDepth l -? 0UL) (Option.map getDepth r -? 0UL)
+                1L + max (Option.map getDepth l -? 0L) (Option.map getDepth r -? 0L)
 
             { node with
                 Type = Decision(l, r, cons) // TODO: fix depth calculation
@@ -98,15 +98,37 @@ module Flowcharts =
         Option.map (flip nodeCons next) cons +? next
 
     // [<System.Flags>]
+    [<RequireQualifiedAccess>]
     type NodeRelativeLocation =
-        | left = 1
-        | right = 2
-        | above = 4
-        | below = 8
+        | left of int64
+        | right of int64
+        | above of int64
+        | below of int64
 
-    let location (w: TextWriter) (l: NodeRelativeLocation seq) relativeId =
-        w.Write(System.String.Join(" ", l))
-        w.Write $"=of n{relativeId}"
+        member this.loc =
+            match this with
+            | left (_) -> "left"
+            | right (_) -> "right"
+            | above (_) -> "above"
+            | below (_) -> "below"
+
+        member this.dist =
+            match this with
+            | left (x)
+            | right (x) -> @$"{x}\wnodedistance"
+            | above (x)
+            | below (x) -> @$"{x}\nodedistance"
+
+
+    let stringifyLoc (loc: NodeRelativeLocation list) =
+        match loc with
+        | [ a ] -> $"{a.loc}={a.dist} of "
+        | [ a; b ] -> $"{a.loc} {b.loc}={a.dist} and {b.dist} of "
+        | _ -> failwith "more than one location is not supported"
+
+    let location (w: TextWriter) (l: NodeRelativeLocation list) (relativeId: uint64) =
+        w.Write(stringifyLoc l)
+        w.Write("n{0}", relativeId)
 
     type NodeWriteInfo =
         { Id: uint64
@@ -161,15 +183,20 @@ module Flowcharts =
             (fun (dst: Node) ->
                 w.WriteLine $"\draw [{connectionRepr conn}] (n{src.Id}) {arrowShapeRepr shape} (n{dst.Id});")
             dst
-    let inline place loc (par: Node) =
-        (loc, par.Id)
+
+    let inline place loc (par: Node) = (loc, par.Id)
 
     let rec serializeNode (writer: TextWriter) n location par =
-        let below = Some [NodeRelativeLocation.below]
-        let belowRight = Some [ NodeRelativeLocation.below; NodeRelativeLocation.right ]
-        let belowLeft = Some [NodeRelativeLocation.below; NodeRelativeLocation.left]
+        let below x = Some [ NodeRelativeLocation.below x ]
+
+        let belowRight y x =
+            Some [ NodeRelativeLocation.below y; NodeRelativeLocation.right x ]
+
+        let belowLeft y x =
+            Some [ NodeRelativeLocation.below y; NodeRelativeLocation.left x ]
+
         match n with
-        | None -> ()
+        | None -> None
         | Some n ->
             // Write self
             constructInfo n location par |> writeNode writer
@@ -178,28 +205,36 @@ module Flowcharts =
             | Terminal cons
             | Io cons
             | Process cons ->
-                serializeNode writer cons below n.Id
+                let res = serializeNode writer cons (below 1) n.Id
                 Option.map (fun (next: Node) -> addLine writer n.Id next.Id) cons |> ignore
+                Option.orElse cons res
             | Decision(l, r, cons) ->
                 let leftShift = Option.map getRightWidth l -? 0L
                 let rightShift = Option.map getLeftWidth r -? 0L + 1L
-                serializeNode writer l  below n.Id
-                serializeNode writer r belowRight n.Id
+                let leftBottom = serializeNode writer l (belowLeft 1 leftShift) n.Id
+                let rightBottom = serializeNode writer r (belowRight 1 rightShift) n.Id
                 addConnection writer Arrow Straight n l |> ignore
                 addConnection writer Arrow LeftDown n r |> ignore
 
                 // cons must be placed under the longest subtree
                 // TODO: place by grid or traverse the tree
-                uncurry (serializeNode writer cons) <| 
-                match l, r with
-                | Some(l), Some(r) -> if l.TreeDepth > r.TreeDepth then below, l.Id else belowLeft, r.Id
-                | None, Some(r) -> belowLeft, r.Id
-                | Some(l), None -> below, l.Id
-                | None, None -> below, n.Id
+                // Does this only calculates branchBottom? treedepth must be known?
+                let branchBottom, x =
+                    match leftBottom, rightBottom with
+                    | Some(l), Some(r) ->
+                        if l.TreeDepth > r.TreeDepth then
+                            leftBottom, (below (l.TreeDepth+1L), n.Id)
+                        else
+                            rightBottom, (below (r.TreeDepth+1L), n.Id)
+                    | None, Some(r) -> leftBottom, (below (r.TreeDepth+1L), n.Id)
+                    | Some(l), None -> rightBottom, (below (l.TreeDepth+1L), n.Id)
+                    | None, None -> None, (below 1, n.Id)
+
+                let consBottom = uncurry (serializeNode writer cons) x
 
                 // TODO: draw from the lowest node in the tree!
                 addConnection writer Arrow Straight n cons |> ignore
-                ()
+                Option.orElse branchBottom consBottom
 
 open Flowcharts
 
@@ -220,7 +255,7 @@ type public FlowchartRecorder() =
                       Type = ty
                       LeftWidth = 0L
                       RightWidth = 0L
-                      TreeDepth = 1UL },
+                      TreeDepth = 1L },
                     nodes
                 )
 
