@@ -63,11 +63,15 @@ type public FlowchartRecorder() =
     end
 
 module FlowchartOperators =
+    /// Adds *Decision* block to the flowchart.
     let (=<|>) (re: FlowchartRecorder) fn =
         let left = FlowchartRecorder()
         let right = FlowchartRecorder()
         fn left right |> fun (text, l, r) -> re.AddDecision l r text
 
+    /// Adds *IO* block to the flowchart
     let (=//) (re: FlowchartRecorder) = re.AddIo
+    /// Adds *Process* block to the flowchart
     let (=||) (re: FlowchartRecorder) = re.AddProcess
+    /// Adds *Terminal* block to the flowchart
     let (=@) (re: FlowchartRecorder) = re.AddTerminal
