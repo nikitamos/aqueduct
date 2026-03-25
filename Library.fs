@@ -2,8 +2,6 @@
 
 open System.IO
 
-type SystemList<'a> = System.Collections.Generic.List<'a>
-
 module Flowcharts =
     let uncurry f (a, b) = f a b
     let curry f a b = f (a, b)
@@ -37,6 +35,10 @@ module Flowcharts =
 
     let (+?) opt dflt = Option.orElse (Some dflt) opt
     let (-?) opt dflt = Option.defaultValue dflt opt
+
+    let accOrDefault opt accumulator dflt =
+        Option.map (accumulator dflt) opt -? dflt
+
     let getLeftWidth x = x.LeftWidth
     let getRightWidth x = x.RightWidth
     let getFullWidth x = x.RightWidth + x.LeftWidth + 1L
@@ -44,53 +46,52 @@ module Flowcharts =
 
     let inline updateCons node cons =
         System.Console.WriteLine $"updateCons {node.Id}"
+        let inline composeAddition f = flip ((+) << f)
+        let inline consAddAcc f = accOrDefault cons (composeAddition f)
+
         match node.Type with
         | Terminal _ ->
             { node with
                 Type = Terminal cons
-                LeftWidth = Option.map (fun x -> x.LeftWidth) cons -? 0L
-                RightWidth = Option.map (fun x -> x.RightWidth) cons -? 0L
-                TreeDepth = Option.map ((+) 1L << getDepth) cons -? 1L }
+                LeftWidth = consAddAcc getLeftWidth 0L //Option.map getLeftWidth cons -? 0L
+                RightWidth = consAddAcc getRightWidth 0L
+                TreeDepth = consAddAcc getDepth 1L }
         | Io _ ->
             { node with
                 Type = Io cons
-                LeftWidth = Option.map (fun x -> x.LeftWidth) cons -? 0L
-                RightWidth = Option.map (fun x -> x.RightWidth) cons -? 0L
-                TreeDepth = Option.map ((+) 1L << getDepth) cons -? 1L }
+                LeftWidth = consAddAcc getLeftWidth 0L //Option.map getLeftWidth cons -? 0L
+                RightWidth = consAddAcc getRightWidth 0L
+                TreeDepth = consAddAcc getDepth 1L }
         | Process _ ->
             { node with
                 Type = Process cons
-                LeftWidth = Option.map (fun x -> x.LeftWidth) cons -? 0L
-                RightWidth = Option.map (fun x -> x.RightWidth) cons -? 0L
-                TreeDepth = Option.map ((+) 1L << getDepth) cons -? 1L }
+                LeftWidth = consAddAcc getLeftWidth 0L //Option.map getLeftWidth cons -? 0L
+                RightWidth = consAddAcc getRightWidth 0L
+                TreeDepth = consAddAcc getDepth 1L }
         | Decision(l, r, _) ->
             let maxProperDepth =
                 1L + max (Option.map getDepth l -? 0L) (Option.map getDepth r -? 0L)
+
             System.Console.WriteLine(maxProperDepth)
 
 
             { node with
                 Type = Decision(l, r, cons) // TODO: fix depth calculation; include left and right trees to the depth calculation
-                LeftWidth = Option.map getLeftWidth cons -? 0L |> max <| Option.map getFullWidth l -? 0L
+                LeftWidth = consAddAcc getLeftWidth 0L |> max <| Option.map getFullWidth l -? 0L
                 RightWidth =
-                    (Option.map (fun x -> x.RightWidth + 1L) cons -? 1L) |> max
-                    <| (Option.map getFullWidth r -? 0L + 1L)
-                TreeDepth = Option.map ((+) maxProperDepth << getDepth) cons -? maxProperDepth }
+                    consAddAcc getRightWidth 1L |> max
+                    <| accOrDefault r (composeAddition getFullWidth) 1L
+                TreeDepth = consAddAcc getDepth maxProperDepth }
 
     let rec nodeCons next prev =
         let mutable newCont = None
+        System.Console.WriteLine($"nodeCons {prev.Id}->{next.Id}")
 
         match prev.Type with
         | Terminal cons -> updateCons prev <| traverseToEnd next cons
-        // { prev with Type = Terminal(newCont) }
         | Io cons -> updateCons prev <| traverseToEnd next cons
-        // newCont <- traverseToEnd next cons
-        // { prev with Type = Io(newCont) }
         | Process cons -> updateCons prev <| traverseToEnd next cons
-        // newCont <- traverseToEnd next cons
-        // { prev with Type = Process(newCont) }
         | Decision(l, r, conv) -> updateCons prev <| traverseToEnd next conv
-        // let newCont = traverseToEnd next conv
 
         // { prev with
         //     Type = Decision(l, r, newCont)
@@ -154,7 +155,7 @@ module Flowcharts =
     let constructInfo (node: Node) location rel =
         { Id = node.Id
           Location = location |> Option.map (fun l -> (l, rel))
-          Text = node.Text
+          Text = $"{node.Text} ({node.Id}) {node.LeftWidth} L {node.TreeDepth} R {node.RightWidth}"
           TikzType = nodeTypeTikz node.Type }
 
     let addLine (writer: TextWriter) src dest =
@@ -249,23 +250,26 @@ open Flowcharts
 type public FlowchartRecorder() =
     class
         let mutable nodes = List<Node>.Empty
+        let mutable lastNode = None
         static let mutable lastId = 0UL
 
         static let nextId () =
             lastId <- lastId + 1UL
             lastId - 1UL
 
-        let AddNode (ty: NodeType) (id: uint64) (text: string) =
-            nodes <-
-                list.Cons(
-                    { Id = id
-                      Text = text
-                      Type = ty
-                      LeftWidth = 0L
-                      RightWidth = 0L
-                      TreeDepth = 1L },
-                    nodes
-                )
+        let CreateNode (ty: NodeType) (id: uint64) (text: string) : Node =
+             { Id = id
+               Text = text
+               Type = ty
+               LeftWidth = 0L
+               RightWidth = 0L
+               TreeDepth = 1L } 
+        let AddCreatedNode newNode = nodes <- list.Cons(newNode, nodes)
+        let AddNode (ty: NodeType) (id: uint64) (text: string) = AddCreatedNode <| CreateNode ty id text
+            // let newNode = CreateNode ty id text
+            // nodes <- list.Cons(newNode, nodes)
+        // newNode
+
         let wmap x y =
             let r = nodeCons x y
             System.Console.WriteLine($"wmap: {x.Id} {y.Id}")
@@ -278,18 +282,26 @@ type public FlowchartRecorder() =
                 System.Console.Error.WriteLine("ERROR REDUCING!")
                 None
 
+
+        // This places nodes in the reverse order. That's wrong.
+        // But otherwise diagram constructions becomes O(n^2)
+        // due to multiple tree traversals. Therefore it is better
+        // to hold nodes in the list.
         member this.AddProcess text =
-            AddNode (Process None) (nextId ()) text
+            // lastNode is "prev", added node is "next"
+            AddNode (Process lastNode) (nextId ()) text
             this
+
         member this.AddIo text =
             AddNode (Io None) (nextId ()) text
             this
+
         member this.AddTerminal text =
             AddNode (Terminal None) (nextId ()) text
             this
 
         member this.AddDecision (l: FlowchartRecorder) (r: FlowchartRecorder) text =
-            AddNode (Decision(l.Collapse, r.Collapse, None)) (nextId ()) text
+            CreateNode (Decision(l.Collapse, r.Collapse, None)) (nextId ()) text |> flip updateCons None |> AddCreatedNode
             this
 
         member this.Serialize(writer: TextWriter) =
