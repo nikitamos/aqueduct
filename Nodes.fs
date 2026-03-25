@@ -1,0 +1,89 @@
+namespace FlowchartRecorder
+
+open Utils
+
+module Nodes = 
+    type NodeType =
+        | Terminal of Node Option
+        | Io of Node Option
+        | Process of Node Option
+        | Decision of Node Option * Node Option * Node Option // Left * Right * Converge
+        | DoWhile of Node * Node Option // Begin * Cons
+        | Binary of Node * Node
+        | AuxReturn of Node
+
+    and Node =
+        { Id: uint64
+          Text: string
+          Type: NodeType
+          RightWidth: int64
+          LeftWidth: int64
+          TreeDepth: int64 }
+
+    let nodeTypeTikz =
+        function
+        | Terminal _ -> "term"
+        | Io _ -> "io"
+        | Process _ -> "instr"
+        | Decision _ -> "decision"
+        | _ -> failwith "type is not present in tikz."
+
+    let getLeftWidth x = x.LeftWidth
+    let getRightWidth x = x.RightWidth
+    let getFullWidth x = x.RightWidth + x.LeftWidth + 1L
+    let getDepth x = x.TreeDepth
+
+    let inline internal  updateCons node cons =
+        System.Console.WriteLine $"updateCons {node.Id}"
+        let inline composeAddition f = flip ((+) << f)
+        let inline consAddAcc f = accOrDefault cons (composeAddition f)
+
+        match node.Type with
+        | Terminal _ ->
+            { node with
+                Type = Terminal cons
+                LeftWidth = consAddAcc getLeftWidth 0L //Option.map getLeftWidth cons -? 0L
+                RightWidth = consAddAcc getRightWidth 0L
+                TreeDepth = consAddAcc getDepth 1L }
+        | Io _ ->
+            { node with
+                Type = Io cons
+                LeftWidth = consAddAcc getLeftWidth 0L //Option.map getLeftWidth cons -? 0L
+                RightWidth = consAddAcc getRightWidth 0L
+                TreeDepth = consAddAcc getDepth 1L }
+        | Process _ ->
+            { node with
+                Type = Process cons
+                LeftWidth = consAddAcc getLeftWidth 0L //Option.map getLeftWidth cons -? 0L
+                RightWidth = consAddAcc getRightWidth 0L
+                TreeDepth = consAddAcc getDepth 1L }
+        | Decision(l, r, _) ->
+            let maxProperDepth =
+                1L + max (Option.map getDepth l -? 0L) (Option.map getDepth r -? 0L)
+
+            System.Console.WriteLine(maxProperDepth)
+
+
+            { node with
+                Type = Decision(l, r, cons) // TODO: fix depth calculation; include left and right trees to the depth calculation
+                LeftWidth = consAddAcc getLeftWidth 0L |> max <| Option.map getFullWidth l -? 0L
+                RightWidth =
+                    consAddAcc getRightWidth 1L |> max
+                    <| accOrDefault r (composeAddition getFullWidth) 1L
+                TreeDepth = consAddAcc getDepth maxProperDepth }
+
+    let rec nodeCons next prev =
+        let mutable newCont = None
+        System.Console.WriteLine($"nodeCons {prev.Id}->{next.Id}")
+
+        match prev.Type with
+        | Terminal cons -> updateCons prev <| traverseToEnd next cons
+        | Io cons -> updateCons prev <| traverseToEnd next cons
+        | Process cons -> updateCons prev <| traverseToEnd next cons
+        | Decision(l, r, conv) -> updateCons prev <| traverseToEnd next conv
+
+        | _ -> failwith "unable to continue non-unary node"
+
+    // if cons is Some(cons2)
+    and traverseToEnd next cons =
+        Option.map (flip nodeCons next) cons +? next

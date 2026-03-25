@@ -6,6 +6,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="Utils.fs" />
+    <Compile Include="Nodes.fs" />
+    <Compile Include="Rendering.fs" />
     <Compile Include="Library.fs" />
   </ItemGroup>
 
