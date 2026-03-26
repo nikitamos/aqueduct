@@ -2,12 +2,13 @@ namespace FlowchartRecorder
 
 open Utils
 
-module Nodes = 
+module Nodes =
     type NodeType =
         | Terminal of Node Option
         | Io of Node Option
         | Process of Node Option
         | Decision of Node Option * Node Option * Node Option // Left * Right * Converge
+        | AuxEnd of string
         | DoWhile of Node * Node Option // Begin * Cons
         | Binary of Node * Node
         | AuxReturn of Node
@@ -26,6 +27,8 @@ module Nodes =
         | Io _ -> "io"
         | Process _ -> "instr"
         | Decision _ -> "decision"
+        | AuxEnd _
+        | AuxReturn _ -> ""
         | _ -> failwith "type is not present in tikz."
 
     let getLeftWidth x = x.LeftWidth
@@ -33,7 +36,7 @@ module Nodes =
     let getFullWidth x = x.RightWidth + x.LeftWidth + 1L
     let getDepth x = x.TreeDepth
 
-    let inline internal  updateCons node cons =
+    let inline internal updateCons node cons =
         System.Console.WriteLine $"updateCons {node.Id}"
         let inline composeAddition f = flip ((+) << f)
         let inline consAddAcc f = accOrDefault cons (composeAddition f)
@@ -61,15 +64,22 @@ module Nodes =
             let maxProperDepth =
                 1L + max (Option.map getDepth l -? 0L) (Option.map getDepth r -? 0L)
 
-            System.Console.WriteLine(maxProperDepth)
-
+            // let cons =
+            //     cons
+            //     +? { Id = 1UL
+            //          Text = ""
+            //          Type = AuxEnd ""
+            //          RightWidth = 0
+            //          LeftWidth = 0
+            //          TreeDepth = 1 }
 
             { node with
-                Type = Decision(l, r, cons) // TODO: fix depth calculation; include left and right trees to the depth calculation
+                Type = Decision(l, r, cons)
                 LeftWidth = consAddAcc getLeftWidth 0L |> max <| Option.map getFullWidth l -? 0L
                 RightWidth =
                     consAddAcc getRightWidth 1L |> max
-                    <| accOrDefault r (composeAddition getFullWidth) 1L
+                    <| accOrDefault r (composeAddition getFullWidth) 1L - 1L
+                // If no continuation, increase depth to insert an auxiliary reconcile node
                 TreeDepth = consAddAcc getDepth maxProperDepth }
 
     let rec nodeCons next prev =
