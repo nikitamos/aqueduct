@@ -37,48 +37,39 @@ module Rendering =
 
     let ZERO_LEN: LengthSpec = { Measure = 0.0; Unit = NodeDistanceX }
 
-    type NodeRelativeLocation =
-        | Left of LengthSpec
-        | Right of LengthSpec
-        | Above of LengthSpec
-        | Below of LengthSpec
+    type RelativeLocation =
+        { ShiftX: LengthSpec
+          ShiftY: LengthSpec }
 
-        member this.loc =
-            match this with
-            | Left(_) -> "left"
-            | Right(_) -> "right"
-            | Above(_) -> "above"
-            | Below(_) -> "below"
+        static member compose x y = { ShiftX = x; ShiftY = y }
 
-        member this.dist =
-            match this with
-            | Left(x)
-            | Right(x)
-            | Above(x)
-            | Below(x) -> @$"{x}"
+        override l.ToString() : string =
+            $"above right={l.ShiftY} and {l.ShiftX}"
 
-        static member left = Left << flip (*) NodeDistanceX
-        static member right = Right << flip (*) NodeDistanceX
-        static member below = Below << flip (*) NodeDistanceY
-        static member above = Above << flip (*) NodeDistanceY
+        static member dRight = flip (*) NodeDistanceX
+        static member dLeft = (*) -1.0 << RelativeLocation.dRight
+        static member dAbove = flip (*) NodeDistanceY
+        static member dBelow = (*) -1.0 << RelativeLocation.dAbove
 
+        static member right = flip RelativeLocation.compose ZERO_LEN << RelativeLocation.dRight
+        static member left = flip RelativeLocation.compose ZERO_LEN << RelativeLocation.dLeft
 
+        static member below = RelativeLocation.compose ZERO_LEN << RelativeLocation.dBelow
 
-    let stringifyLoc (loc: NodeRelativeLocation list) =
-        match loc with
-        | [ a ] -> $"{a.loc}={a.dist} of "
-        | [ a; b ] -> $"{a.loc} {b.loc}={a.dist} and {b.dist} of "
-        | _ -> failwith "more than one location is not supported"
+        static member above = RelativeLocation.compose ZERO_LEN << RelativeLocation.dAbove
 
-    let location (w: TextWriter) (l: NodeRelativeLocation list) (relativeId: uint64) =
-        w.Write(stringifyLoc l)
-        w.Write("n{0}", relativeId)
+    let (+-|) x y = RelativeLocation.compose x y
+
+    [<System.Obsolete>]
+    let stringifyLoc (loc: RelativeLocation list) = loc.ToString()
+
+    let location (w: TextWriter) (l: RelativeLocation) (relativeId: uint64) = w.Write("{0} of n{1}", l, relativeId)
 
     type NodeWriteInfo =
         { Name: string
           Text: string
           TikzType: string
-          Location: Option<NodeRelativeLocation list * uint64> }
+          Location: Option<RelativeLocation * uint64> }
 
     let writeNode (w: TextWriter) info =
         w.Write $@"\node ({info.Name}) [{info.TikzType}"
@@ -200,13 +191,13 @@ module Rendering =
     let rec serializeNode (writer: TextWriter) n location par =
         let addConnection = addConnection writer
         let addConnection2 = addConnection2 writer
-        let below x = Some [ NodeRelativeLocation.below x ]
+        let below x = RelativeLocation.below x |> Some
 
         let belowRight y x =
-            Some [ NodeRelativeLocation.below y; NodeRelativeLocation.right x ]
+            RelativeLocation.dRight x +-| RelativeLocation.dBelow y |> Some
 
         let belowLeft y x =
-            Some [ NodeRelativeLocation.below y; NodeRelativeLocation.left x ]
+            RelativeLocation.dLeft x +-| RelativeLocation.dBelow y |> Some
 
         match n with
         | None -> None
@@ -277,7 +268,7 @@ module Rendering =
                         let p =
                             auxWrite (
                                 Port.auxCreate n "aux1" "center" ZERO_LEN ZERO_LEN
-                                <| Some [ NodeRelativeLocation.right 1.0 ]
+                                <| Some(RelativeLocation.right 1.0)
                             )
 
                         addConnection2 Line Straight (Port.node n) p
