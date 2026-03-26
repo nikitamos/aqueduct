@@ -1,10 +1,13 @@
 namespace FlowchartRecorder
 
+open System
+open System.Globalization
 open System.IO
 open Nodes
 open Utils
 
 module Rendering =
+    let private (~%%) = FormattableString.Invariant
     type LengthUnit =
         | NodeDistanceX
         | NodeDistanceY
@@ -29,7 +32,7 @@ module Rendering =
         override this.ToString() =
             match this.Measure with
             | 0.0 -> "0mm"
-            | _ -> $"{this.Measure}{this.Unit}"
+            | _ -> %% $"{this.Measure}{this.Unit}"
 
         static member (*)(multiple: float, len: LengthSpec) =
             { len with
@@ -44,7 +47,7 @@ module Rendering =
         static member compose x y = { ShiftX = x; ShiftY = y }
 
         override l.ToString() : string =
-            $"above right={l.ShiftY} and {l.ShiftX}"
+            %% $"above right={l.ShiftY} and {l.ShiftX}"
 
         static member dRight = flip (*) NodeDistanceX
         static member dLeft = (*) -1.0 << RelativeLocation.dRight
@@ -59,6 +62,7 @@ module Rendering =
         static member above = RelativeLocation.compose ZERO_LEN << RelativeLocation.dAbove
 
     let (+-|) x y = RelativeLocation.compose x y
+    let (+|-) y x = x +-| y
 
     [<System.Obsolete>]
     let stringifyLoc (loc: RelativeLocation list) = loc.ToString()
@@ -178,7 +182,7 @@ module Rendering =
         override this.ToString() : string =
             // TODO: does TikZ have "default" port?
             let port = Option.map (fun x -> $".{x}") this.Port -? ""
-            $"([yshift={this.ShiftY}, xshift={this.ShiftX}] {this.NodeName}{port})"
+            %% $"([yshift={this.ShiftY}, xshift={this.ShiftX}] {this.NodeName}{port})"
 
     let inline addConnection (w: TextWriter) conn shape (src: Node) (dst: Node option) =
         Option.map (fun (dst: Node) -> w.WriteLine $"\draw [{conn}] (n{src.Id}) {shape} (n{dst.Id});") dst
@@ -248,7 +252,17 @@ module Rendering =
 
                 let reconcilePort =
                     Option.map (Port.north (1.0 * ArrowOffset)) cons // If bottom is present
-                    --? fun () -> auxWrite (Port.auxCreate n "aux0" "center" ZERO_LEN (1.0 * ArrowOffset) consLocation)
+                    --? fun () ->
+                        auxWrite (
+                            Port.auxCreate n "aux0" "center" ZERO_LEN (1.0 * ArrowOffset)
+                            <| Option.map
+                                (fun (x: RelativeLocation) ->
+                                    { x with
+                                        ShiftY =
+                                            { x.ShiftY with
+                                                Measure = x.ShiftY.Measure + 0.5 } })
+                                consLocation
+                        )
 
 
                 // If left subtree is empty, draw straight arrow

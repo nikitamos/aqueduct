@@ -5,6 +5,14 @@ open Utils
 open Nodes
 open Rendering
 
+type internal InvariantStreamWriter(s: Stream) =
+    class
+        inherit StreamWriter(s)
+
+        override _.FormatProvider: System.IFormatProvider =
+            System.Globalization.CultureInfo.InvariantCulture
+    end
+
 type public FlowchartRecorder() =
     class
         let mutable nodes = List<Node>.Empty
@@ -54,8 +62,12 @@ type public FlowchartRecorder() =
 
             this
 
-        member this.Serialize(writer: TextWriter) =
-            serializeNode writer (this.Collapse) None 0UL
+        member this.Serialize(s: Stream) =
+            let writer = new InvariantStreamWriter(s)
+            writer.WriteLine TexConstants.PREFIX
+            serializeNode writer this.Collapse None 0UL |> ignore
+            writer.WriteLine TexConstants.POSTFIX
+            ()
 
     // member _.Serialize () =
 

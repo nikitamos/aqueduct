@@ -9,6 +9,7 @@
     <Compile Include="Utils.fs" />
     <Compile Include="Nodes.fs" />
     <Compile Include="Rendering.fs" />
+    <Compile Include="Tex.fs"/>
     <Compile Include="Library.fs" />
   </ItemGroup>
 
