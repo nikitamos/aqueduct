@@ -8,6 +8,7 @@ open Utils
 
 module Rendering =
     let private (~%%) = FormattableString.Invariant
+
     type LengthUnit =
         | NodeDistanceX
         | NodeDistanceY
@@ -75,6 +76,16 @@ module Rendering =
           TikzType: string
           Location: Option<RelativeLocation * uint64> }
 
+    let auxOfId id : Node =
+        let id = id + 0x8000000000000000UL
+
+        { Id = id
+          Text = ""
+          Type = AuxEnd <| %% $"n{id}"
+          RightWidth = 0L
+          LeftWidth = 0L
+          TreeDepth = 1L }
+
     let writeNode (w: TextWriter) info =
         w.Write $@"\node ({info.Name}) [{info.TikzType}"
 
@@ -92,6 +103,11 @@ module Rendering =
           Text = $"{node.Text} ({node.Id}) {node.LeftWidth} L {node.TreeDepth} R {node.RightWidth}"
           TikzType = nodeTypeTikz node.Type }
 
+    let auxOfIdWrite w (rel: Node) loc =
+        let n = auxOfId rel.Id
+        writeNode w <| constructInfo n loc rel.Id
+        n
+
     let auxInfo parent (name: string) location =
         { Name = name
           Location = location |> Option.map (fun l -> l, parent.Id)
@@ -99,9 +115,9 @@ module Rendering =
           TikzType = "" }
 
     let addLine (writer: TextWriter) src dest =
-        writer.WriteLine $"\draw [line] (n{src}) -- (n{dest});"
+        writer.WriteLine $@"\draw [line] (n{src}) -- (n{dest});"
 
-    type Connection =
+    type ArrowTip =
         | Line
         | Arrow
         | DotArrow
@@ -170,7 +186,7 @@ module Rendering =
               ShiftX = x
               ShiftY = y }
 
-        static member auxCreate (main: Node) prefix port x y location =
+        static member auxCreate prefix (main: Node) port x y location =
             let name = $"{prefix}__{main.Id}"
 
             { NodeName = name
@@ -184,13 +200,24 @@ module Rendering =
             let port = Option.map (fun x -> $".{x}") this.Port -? ""
             %% $"([yshift={this.ShiftY}, xshift={this.ShiftX}] {this.NodeName}{port})"
 
+    [<Obsolete("Use addConnection2 instead")>]
     let inline addConnection (w: TextWriter) conn shape (src: Node) (dst: Node option) =
-        Option.map (fun (dst: Node) -> w.WriteLine $"\draw [{conn}] (n{src.Id}) {shape} (n{dst.Id});") dst
+        Option.map (fun (dst: Node) -> w.WriteLine $@"\draw [{conn}] (n{src.Id}) {shape} (n{dst.Id});") dst
 
-    let inline addConnection2 (w: TextWriter) conn shape (src: Port) (dst: Port) =
-        w.WriteLine("\draw [{0}] {1} {2} {3};", conn, src, shape, dst)
+    let inline addConnection2 (w: TextWriter) tip shape (src: Port) (dst: Port) =
+        w.WriteLine(@"\draw [{0}] {1} {2} {3};", tip, src, shape, dst)
 
     let inline place loc (par: Node) = (loc, par.Id)
+
+    let mergeNarrow (w: TextWriter) (l: Port) (r: Port) (dst: Port) =
+        addConnection2 w Line Straight l dst
+        addConnection2 w DotArrow DownLeft r { dst with ShiftY = 1.0 * ArrowOffset }
+
+    let mergeWide (w: TextWriter) (l: Port) (r: Port) (dst: Port) =
+        let lp = { dst with ShiftY = 2.0 * ArrowOffset }
+        addConnection2 w DotArrow DownRight l lp
+        addConnection2 w DotArrow DownLeft r { dst with ShiftY = 1.0 * ArrowOffset }
+        addConnection2 w Line Straight lp dst
 
     let rec serializeNode (writer: TextWriter) n location par =
         let addConnection = addConnection writer
@@ -219,7 +246,7 @@ module Rendering =
             | Process cons ->
                 let res = serializeNode writer cons (below 1.0) n.Id
                 Option.map (fun (next: Node) -> addLine writer n.Id next.Id) cons |> ignore
-                Option.orElse cons res
+                res +? n
             | Decision(l, r, cons) ->
                 let leftShift = Option.map getRightWidth l -? 0L
                 let rightShift = Option.map getLeftWidth r -? 0L + 1L
@@ -237,8 +264,11 @@ module Rendering =
                     | None, Some(r) -> rightBot
                     | None, None -> None
 
+                // let u = (flip (-)) << getDepth
                 let consLocation =
-                    below <| float (Option.map ((-) n.TreeDepth << getDepth) cons -? n.TreeDepth)
+                    below
+                    <| float (
+                        accOrDefault cons (flip (flip (-) << getDepth)) n.TreeDepth)
 
                 let consBottom = uncurry (serializeNode writer cons) (consLocation, n.Id)
 
@@ -250,47 +280,34 @@ module Rendering =
                 // where cons would be drawn and reconcile there.
                 System.Console.WriteLine($"Node {n.Id} cons={cons}")
 
-                let reconcilePort =
-                    Option.map (Port.north (1.0 * ArrowOffset)) cons // If bottom is present
-                    --? fun () ->
-                        auxWrite (
-                            Port.auxCreate n "aux0" "center" ZERO_LEN (1.0 * ArrowOffset)
-                            <| Option.map
-                                (fun (x: RelativeLocation) ->
-                                    { x with
-                                        ShiftY =
-                                            { x.ShiftY with
-                                                Measure = x.ShiftY.Measure + 0.5 } })
-                                consLocation
-                        )
-
-
-                // If left subtree is empty, draw straight arrow
-                // If left subtree is shifted, draw arrow to the aux node
-                Option.map (fun src -> addConnection Arrow (transposeArrow leftArrowShape) src cons) leftBot
-                |> ignore
-
+                let endNode = cons --? fun () -> auxOfIdWrite writer n consLocation
                 // If right subtree is empty, add an auxiliary node to draw arrows
-                if rightBot.IsSome then
-                    System.Console.WriteLine("{0}", rightBot.Value)
-                else
-                    System.Console.WriteLine("{0} -> none?", rightBot)
+                let reconcilePort = Port.north ZERO_LEN endNode
+                Console.WriteLine($"reconcile at: {reconcilePort}")
 
                 let rightSrc =
                     Option.map Port.node rightBot
                     --? fun () ->
                         let p =
                             auxWrite (
-                                Port.auxCreate n "aux1" "center" ZERO_LEN ZERO_LEN
+                                Port.auxCreate "right" n "center" ZERO_LEN ZERO_LEN
                                 <| Some(RelativeLocation.right 1.0)
                             )
 
                         addConnection2 Line Straight (Port.node n) p
                         p
 
-                addConnection2 DotArrow DownLeft rightSrc reconcilePort
+                if leftShift = 0 then
+                    mergeNarrow writer
+                else
+                    mergeWide writer
+                <| (Port.node <| leftBot -? n)
+                <| rightSrc
+                <| reconcilePort
+
+                // addConnection2 DotArrow DownLeft rightSrc reconcilePort
                 // Option.map (fun dst -> addConnection2 DotArrow DownLeft rightSrc dst)
                 // <| (Option.map <| Port.north (1.0 * ArrowOffset) <| cons)
                 // |> ignore
 
-                ret |> Option.orElse <| Some n
+                Some endNode

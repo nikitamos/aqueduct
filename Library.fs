@@ -64,9 +64,11 @@ type public FlowchartRecorder() =
 
         member this.Serialize(s: Stream) =
             let writer = new InvariantStreamWriter(s)
+
             writer.WriteLine TexConstants.PREFIX
             serializeNode writer this.Collapse None 0UL |> ignore
             writer.WriteLine TexConstants.POSTFIX
+            writer.Dispose()
             ()
 
     // member _.Serialize () =
