@@ -56,7 +56,7 @@ type public FlowchartRecorder() =
             this
 
         member this.AddDecision (l: FlowchartRecorder) (r: FlowchartRecorder) text =
-            CreateNode (Decision(l.Collapse, r.Collapse, None)) (nextId ()) text
+            CreateNode (Decision(l.Collapse, r.Collapse, CreateNode (AuxEnd "") (nextId ()) "")) (nextId ()) text
             |> flip updateCons None
             |> AddCreatedNode
 

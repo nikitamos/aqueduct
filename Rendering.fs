@@ -216,7 +216,7 @@ module Rendering =
     let mergeWide (w: TextWriter) (l: Port) (r: Port) (dst: Port) =
         let lp = { dst with ShiftY = 2.0 * ArrowOffset }
         addConnection2 w DotArrow DownRight l lp
-        addConnection2 w DotArrow DownLeft r { dst with ShiftY = 1.0 * ArrowOffset }
+        addConnection2 w DotArrow DownLeft r lp
         addConnection2 w Line Straight lp dst
 
     let rec serializeNode (writer: TextWriter) n location par =
@@ -247,6 +247,7 @@ module Rendering =
                 let res = serializeNode writer cons (below 1.0) n.Id
                 Option.map (fun (next: Node) -> addLine writer n.Id next.Id) cons |> ignore
                 res +? n
+            | AuxEnd _ -> Some n
             | Decision(l, r, cons) ->
                 let leftShift = Option.map getRightWidth l -? 0L
                 let rightShift = Option.map getLeftWidth r -? 0L + 1L
@@ -265,14 +266,9 @@ module Rendering =
                     | None, None -> None
 
                 // let u = (flip (-)) << getDepth
-                let consLocation =
-                    below
-                    <| float (
-                        accOrDefault cons (flip (flip (-) << getDepth)) n.TreeDepth)
+                let consLocation = below <| float (n.TreeDepth - cons.TreeDepth)
 
-                let consBottom = uncurry (serializeNode writer cons) (consLocation, n.Id)
-
-                let ret = Option.orElse branchBottom consBottom
+                let consBottom = uncurry (serializeNode writer (Some cons)) (consLocation, n.Id)
 
                 // Reconcile branches
                 // If cons is present, reconcile before cons.
@@ -280,9 +276,8 @@ module Rendering =
                 // where cons would be drawn and reconcile there.
                 System.Console.WriteLine($"Node {n.Id} cons={cons}")
 
-                let endNode = cons --? fun () -> auxOfIdWrite writer n consLocation
                 // If right subtree is empty, add an auxiliary node to draw arrows
-                let reconcilePort = Port.north ZERO_LEN endNode
+                let reconcilePort = Port.north ZERO_LEN cons
                 Console.WriteLine($"reconcile at: {reconcilePort}")
 
                 let rightSrc =
@@ -305,9 +300,4 @@ module Rendering =
                 <| rightSrc
                 <| reconcilePort
 
-                // addConnection2 DotArrow DownLeft rightSrc reconcilePort
-                // Option.map (fun dst -> addConnection2 DotArrow DownLeft rightSrc dst)
-                // <| (Option.map <| Port.north (1.0 * ArrowOffset) <| cons)
-                // |> ignore
-
-                Some endNode
+                Some cons
