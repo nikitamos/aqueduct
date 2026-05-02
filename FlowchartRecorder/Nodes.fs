@@ -3,6 +3,14 @@ namespace FlowchartRecorder
 open Utils
 
 module Nodes =
+    type JmpDirection =
+        | Forward
+        | Backward
+
+    type JmpTarget =
+        { Direction: JmpDirection
+          TargetId: uint64 }
+
     type NodeType =
         | Terminal of Node Option
         | Io of Node Option
@@ -12,6 +20,7 @@ module Nodes =
         | DoWhile of Node * Node Option // Begin * Cons
         | Binary of Node * Node
         | AuxReturn of Node
+        | Jump of JmpTarget
 
     and Node =
         { Id: uint64
@@ -30,7 +39,7 @@ module Nodes =
         | AuxEnd _
         | AuxReturn _ -> ""
         | _ -> failwith "type is not present in tikz."
-    
+
     let auxId = (+) (0x01UL <<< 63)
 
     let getLeftWidth x = x.LeftWidth
@@ -38,6 +47,7 @@ module Nodes =
     let getFullWidth x = x.RightWidth + x.LeftWidth + 1L
     let getDepth x = x.TreeDepth
 
+    // FIXME: don't add AuxEnd to the branch if cons is present!
     let inline internal updateCons node cons =
         System.Console.WriteLine $"updateCons {node.Id}"
         let inline composeAddition f = flip ((+) << f)

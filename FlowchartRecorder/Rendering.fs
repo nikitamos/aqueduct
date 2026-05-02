@@ -50,6 +50,7 @@ module Rendering =
         override l.ToString() : string =
             %% $"above right={l.ShiftY} and {l.ShiftX}"
 
+        // TODO: move the following for functions to LengthSpec
         static member dRight = flip (*) NodeDistanceX
         static member dLeft = (*) -1.0 << RelativeLocation.dRight
         static member dAbove = flip (*) NodeDistanceY
@@ -174,6 +175,12 @@ module Rendering =
               ShiftX = ZERO_LEN
               ShiftY = dh }
 
+        static member south dh (node: Node) =
+            { NodeName = $"n{node.Id}"
+              Port = Some "south"
+              ShiftX = ZERO_LEN
+              ShiftY = dh }
+
         static member center(node: Node) =
             { NodeName = $"n{node.Id}"
               Port = Some "center"
@@ -258,34 +265,34 @@ module Rendering =
                 addConnection Arrow leftArrowShape n l |> ignore
                 addConnection Arrow RightDown n r |> ignore
 
-                let branchBottom =
-                    match leftBot, rightBot with
-                    | Some(l), Some(r) -> if l.TreeDepth > r.TreeDepth then leftBot else rightBot
-                    | Some(l), None -> leftBot
-                    | None, Some(r) -> rightBot
-                    | None, None -> None
-
                 // let u = (flip (-)) << getDepth
-                let consLocation = below <| float (n.TreeDepth - cons.TreeDepth)
+                let consLocation = below << max 1.0 <| float (n.TreeDepth - cons.TreeDepth)
 
-                let consBottom = uncurry (serializeNode writer (Some cons)) (consLocation, n.Id)
+                let reconcilePort =
+                    if cons.Type.IsAuxEnd then
+                        Port.south ZERO_LEN cons
+                    else
+                        // TODO: make the behaviour configurable
+                        // Port.node cons
+                        Port.north ZERO_LEN cons
+
+                // NOTE: this has side effect, do not delete!
+                let consBottom = serializeNode writer (Some cons) consLocation n.Id
 
                 // Reconcile branches
-                // If cons is present, reconcile before cons.
-                // If cons is not present, add a fictive reconcile node at the point
-                // where cons would be drawn and reconcile there.
                 System.Console.WriteLine($"Node {n.Id} cons={cons}")
-
-                // If right subtree is empty, add an auxiliary node to draw arrows
-                let reconcilePort = Port.north ZERO_LEN cons
-                Console.WriteLine($"reconcile at: {reconcilePort}")
 
                 let rightSrc =
                     Option.map Port.node rightBot
                     --? fun () ->
                         let p =
                             auxWrite (
-                                Port.auxCreate "right" n "center" ZERO_LEN ZERO_LEN
+                                Port.auxCreate
+                                <| "right"
+                                <| n
+                                <| "center"
+                                <| ZERO_LEN
+                                <| ZERO_LEN
                                 <| Some(RelativeLocation.right 1.0)
                             )
 
