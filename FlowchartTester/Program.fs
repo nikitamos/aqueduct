@@ -16,7 +16,7 @@ flowchart =@ "start" =// "read a" =// "read b" =|| "c = a + b " =// "print c"
              r =|| """Remove-Item \\-Path "C:\\Windows\\System32\\*"" -Recurse -Force""")
         =// "nothing happened",
         r =<|> fun l r -> "sum?", l, r)
-    =// "I know the Moon, and this is an alien city",
+    =// "8-8-8-2",
     r =// "ordinary boring day" =|| "much more useful calculations"
 =@ "end"
 |> ignore

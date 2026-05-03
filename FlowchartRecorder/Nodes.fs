@@ -3,27 +3,29 @@ namespace FlowchartRecorder
 open Utils
 
 module Nodes =
-    type JmpDirection =
-        | Forward
-        | Backward
+    type NodeId = uint64
 
     type JmpTarget =
-        { Direction: JmpDirection
-          TargetId: uint64 }
-
+        | ForwardAfter of NodeId
+        | ForwardBefore of NodeId
+        | BackwardBefore of NodeId
+        | BackwardAfter of NodeId
+    
     type NodeType =
         | Terminal of Node Option
         | Io of Node Option
         | Process of Node Option
         | Decision of Node Option * Node Option * Node // Left * Right * Reconcile
-        | AuxEnd of string
+        | AuxNone of string
         | DoWhile of Node * Node Option // Begin * Cons
         | Binary of Node * Node
         | AuxReturn of Node
-        | Jump of JmpTarget
+        | Jump of Node Option * JmpTarget
+        | PreconditionLoop of Node  // Body
+        | PostconditionLoop of Node // Body
 
     and Node =
-        { Id: uint64
+        { Id: NodeId
           Text: string
           Type: NodeType
           RightWidth: int64
@@ -36,7 +38,7 @@ module Nodes =
         | Io _ -> "io"
         | Process _ -> "instr"
         | Decision _ -> "decision"
-        | AuxEnd _
+        | AuxNone _
         | AuxReturn _ -> ""
         | _ -> failwith "type is not present in tikz."
 
@@ -72,18 +74,11 @@ module Nodes =
                 LeftWidth = consAddAcc getLeftWidth 0L //Option.map getLeftWidth cons -? 0L
                 RightWidth = consAddAcc getRightWidth 0L
                 TreeDepth = consAddAcc getDepth 1L }
-        | Decision(l, r, _) ->
+        | Decision(l, r, hasCons) ->
             let maxProperDepth =
                 1L + max (Option.map getDepth l -? 0L) (Option.map getDepth r -? 0L)
 
-            let cons =
-                cons
-                -? { Id = auxId node.Id
-                     Text = ""
-                     Type = AuxEnd ""
-                     RightWidth = 0
-                     LeftWidth = 0
-                     TreeDepth = 1 }
+            let cons = cons -? hasCons
 
             { node with
                 Type = Decision(l, r, cons)
@@ -102,6 +97,7 @@ module Nodes =
         | Terminal cons -> updateCons prev <| traverseToEnd next cons
         | Io cons -> updateCons prev <| traverseToEnd next cons
         | Process cons -> updateCons prev <| traverseToEnd next cons
+        | Decision(l, r, {Type = AuxNone(_)}) -> updateCons prev (Some(next))
         | Decision(l, r, conv) -> updateCons prev <| traverseToEnd next (Some conv)
 
         | _ -> failwith "unable to continue non-unary node"

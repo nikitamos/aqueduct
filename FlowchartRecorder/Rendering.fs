@@ -82,7 +82,7 @@ module Rendering =
 
         { Id = id
           Text = ""
-          Type = AuxEnd <| %% $"n{id}"
+          Type = AuxNone <| %% $"n{id}"
           RightWidth = 0L
           LeftWidth = 0L
           TreeDepth = 1L }
@@ -254,7 +254,7 @@ module Rendering =
                 let res = serializeNode writer cons (below 1.0) n.Id
                 Option.map (fun (next: Node) -> addLine writer n.Id next.Id) cons |> ignore
                 res +? n
-            | AuxEnd _ -> Some n
+            | AuxNone _ -> Some n
             | Decision(l, r, cons) ->
                 let leftShift = Option.map getRightWidth l -? 0L
                 let rightShift = Option.map getLeftWidth r -? 0L + 1L
@@ -269,7 +269,7 @@ module Rendering =
                 let consLocation = below << max 1.0 <| float (n.TreeDepth - cons.TreeDepth)
 
                 let reconcilePort =
-                    if cons.Type.IsAuxEnd then
+                    if cons.Type.IsAuxNone then
                         Port.south ZERO_LEN cons
                     else
                         // TODO: make the behaviour configurable

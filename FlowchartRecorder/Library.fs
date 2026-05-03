@@ -19,11 +19,6 @@ type public FlowchartRecorder() =
         let mutable lastNode = None
         static let mutable lastId = 0UL
 
-        // TODO: Interlocked or something like context for each separate flowchart
-        static let nextId () =
-            lastId <- lastId + 1UL
-            lastId - 1UL
-
         let CreateNode (ty: NodeType) (id: uint64) (text: string) : Node =
             { Id = id
               Text = text
@@ -33,7 +28,13 @@ type public FlowchartRecorder() =
               TreeDepth = 1L }
 
         let AddCreatedNode newNode = nodes <- list.Cons(newNode, nodes)
-        let AddNode (ty: NodeType) (id: uint64) (text: string) = AddCreatedNode <| CreateNode ty id text
+
+        // TODO: Interlocked or something like context for each separate flowchart
+        member internal _.nextId() =
+            lastId <- lastId + 1UL
+            lastId - 1UL
+
+        member internal _.AddNode (ty: NodeType) (id: uint64) (text: string) = AddCreatedNode <| CreateNode ty id text
 
         member _.Collapse =
             try
@@ -44,19 +45,19 @@ type public FlowchartRecorder() =
 
         member this.AddProcess text =
             // lastNode is "prev", added node is "next"
-            AddNode (Process lastNode) (nextId ()) text
+            this.AddNode (Process lastNode) (this.nextId ()) text
             this
 
         member this.AddIo text =
-            AddNode (Io None) (nextId ()) text
+            this.AddNode (Io None) (this.nextId ()) text
             this
 
         member this.AddTerminal text =
-            AddNode (Terminal None) (nextId ()) text
+            this.AddNode (Terminal None) (this.nextId ()) text
             this
 
         member this.AddDecision (l: FlowchartRecorder) (r: FlowchartRecorder) text =
-            CreateNode (Decision(l.Collapse, r.Collapse, CreateNode (AuxEnd "") (nextId ()) "")) (nextId ()) text
+            CreateNode (Decision(l.Collapse, r.Collapse, CreateNode (AuxNone "") (this.nextId ()) "")) (this.nextId ()) text
             |> flip updateCons None
             |> AddCreatedNode
 
@@ -71,8 +72,17 @@ type public FlowchartRecorder() =
             writer.Dispose()
             ()
 
-    // member _.Serialize () =
+    end
 
+type public LoopRecorder(text: string) =
+    class
+        inherit FlowchartRecorder()
+        let text = text
+        member this.loopConditionId = this.nextId()
+        member this.auxEndId = auxId this.loopConditionId
+        
+        member this.AddBreak = this.AddNode (Jump(None, ForwardAfter(this.auxEndId))) (this.nextId ()) ""
+        // member this.AddContinue = this.AddNode (Jump(None, Befor))
 
     end
 
