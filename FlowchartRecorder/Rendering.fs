@@ -99,9 +99,12 @@ module Rendering =
         w.WriteLine $"] {{{info.Text}}};"
 
     let constructInfo (node: Node) location rel =
+        let spam = $" ({node.Id}) {node.LeftWidth} L {node.TreeDepth} R {node.RightWidth}"
+        // let spam = ""
+
         { Name = $"n{node.Id}"
           Location = location |> Option.map (fun l -> (l, rel))
-          Text = $"{node.Text} ({node.Id}) {node.LeftWidth} L {node.TreeDepth} R {node.RightWidth}"
+          Text = $"{node.Text} {spam}"
           TikzType = nodeTypeTikz node.Type }
 
     let auxOfIdWrite w (rel: Node) loc =
@@ -237,6 +240,9 @@ module Rendering =
         let belowLeft y x =
             RelativeLocation.dLeft x +-| RelativeLocation.dBelow y |> Some
 
+        let aboveLeft y x =
+            RelativeLocation.dLeft x +-| RelativeLocation.dAbove y |> Some
+
         match n with
         | None -> None
         | Some n ->
@@ -255,6 +261,58 @@ module Rendering =
                 Option.map (fun (next: Node) -> addLine writer n.Id next.Id) cons |> ignore
                 res +? n
             | AuxNone _ -> Some n
+            | PreconditionLoop(body, cons) ->
+                // serialize body
+                let bodyBot = serializeNode writer (Some body) (below 1.0) n.Id |> Option.get
+                addConnection2 Line Straight (Port.node n) (Port.node body)
+
+                let nextIterPort =
+                    auxWrite (
+                        Port.auxCreate
+                        <| "ret_top_left"
+                        <| n
+                        <| "center"
+                        <| ZERO_LEN
+                        <| ZERO_LEN
+                        <| Some(-float(body.LeftWidth) * NodeDistanceX +-| 0.51 * NodeDistanceY)
+                    )
+
+                let bodyBotPort = Port.north ZERO_LEN bodyBot
+                addConnection2 Line LeftUp bodyBotPort nextIterPort
+
+                let topPort =
+                    { Port = Some "center"
+                      ShiftX = ZERO_LEN
+                      ShiftY = 0.51 * NodeDistanceY
+                      NodeName = $"n{n.Id}" }
+
+                addConnection2 DotArrow Straight nextIterPort topPort
+                addConnection2 Line Straight topPort (Port.node n)
+
+                let cons =
+                    match cons with
+                    | Some(c) ->
+                        let bottom =
+                            serializeNode writer cons (Some <| RelativeLocation.below 0.6) bodyBot.Id
+
+                        let exitPort =
+                            auxWrite (
+                                Port.auxCreate
+                                <| "exit"
+                                <| c
+                                <| "center"
+                                <| ZERO_LEN
+                                <| ZERO_LEN
+                                <| Some(float (body.RightWidth+1L) * NodeDistanceX +-| 0.51 * NodeDistanceY) // TODO: width of right subtree
+                            )
+
+                        addConnection2 Line RightDown (Port.node n) exitPort
+                        addConnection2 Arrow LeftDown exitPort (Port.node c)
+                        bottom
+                    | None -> None
+
+                // serialize cons
+                cons +? bodyBot
             | Decision(l, r, cons) ->
                 let leftShift = Option.map getRightWidth l -? 0L
                 let rightShift = Option.map getLeftWidth r -? 0L + 1L
@@ -276,11 +334,7 @@ module Rendering =
                         // Port.node cons
                         Port.north ZERO_LEN cons
 
-                // NOTE: this has side effect, do not delete!
                 let consBottom = serializeNode writer (Some cons) consLocation n.Id
-
-                // Reconcile branches
-                System.Console.WriteLine($"Node {n.Id} cons={cons}")
 
                 let rightSrc =
                     Option.map Port.node rightBot
@@ -307,4 +361,4 @@ module Rendering =
                 <| rightSrc
                 <| reconcilePort
 
-                Some cons
+                consBottom

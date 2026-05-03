@@ -13,6 +13,10 @@ type internal InvariantStreamWriter(s: Stream) =
             System.Globalization.CultureInfo.InvariantCulture
     end
 
+type LoopKind =
+    | Precondition = 0
+    | Postcondition = 1
+
 type public FlowchartRecorder() =
     class
         let mutable nodes = List<Node>.Empty
@@ -36,11 +40,13 @@ type public FlowchartRecorder() =
 
         member internal _.AddNode (ty: NodeType) (id: uint64) (text: string) = AddCreatedNode <| CreateNode ty id text
 
-        member _.Collapse =
+        abstract member Collapse: Node option
+
+        default self.Collapse =
             try
                 List.reduce nodeCons nodes |> Some
-            with :? System.ArgumentException ->
-                System.Console.Error.WriteLine("ERROR REDUCING!")
+            with :? System.ArgumentException as e ->
+                System.Console.Error.WriteLine($"ERROR REDUCING: {e}!")
                 None
 
         member this.AddProcess text =
@@ -57,10 +63,16 @@ type public FlowchartRecorder() =
             this
 
         member this.AddDecision (l: FlowchartRecorder) (r: FlowchartRecorder) text =
-            CreateNode (Decision(l.Collapse, r.Collapse, CreateNode (AuxNone "") (this.nextId ()) "")) (this.nextId ()) text
+            CreateNode
+                (Decision(l.Collapse, r.Collapse, CreateNode (AuxNone "") (this.nextId ()) ""))
+                (this.nextId ())
+                text
             |> flip updateCons None
             |> AddCreatedNode
 
+            this
+        member this.AddLoop (l: LoopRecorder) =
+            Option.map AddCreatedNode l.Collapse |> ignore
             this
 
         member this.Serialize(s: Stream) =
@@ -73,16 +85,46 @@ type public FlowchartRecorder() =
             ()
 
     end
-
-type public LoopRecorder(text: string) =
+and public LoopRecorder(text: string, kind: LoopKind, cons: FlowchartRecorder) =
     class
         inherit FlowchartRecorder()
-        let text = text
-        member this.loopConditionId = this.nextId()
-        member this.auxEndId = auxId this.loopConditionId
-        
-        member this.AddBreak = this.AddNode (Jump(None, ForwardAfter(this.auxEndId))) (this.nextId ()) ""
-        // member this.AddContinue = this.AddNode (Jump(None, Befor))
+        member this.text: string = text
+        member this.loopConditionId = this.nextId ()
+        member this.auxBodyEndId = auxId this.loopConditionId
+
+        member this.breakTarget: JumpTarget =
+            if kind = LoopKind.Precondition then
+                BackwardAfter this.auxBodyEndId
+            else
+                ForwardBefore this.loopConditionId
+
+        member this.continueTarget: JumpTarget =
+            if kind = LoopKind.Precondition then
+                BackwardAfter this.auxBodyEndId
+            else
+                ForwardBefore this.loopConditionId
+
+        member this.prototype =
+            { Id = this.loopConditionId
+              Text = this.text
+              // todo: insert aux cons? or should it be done by renderer?
+              Type = PreconditionLoop(Node.stub, None)
+              RightWidth = 0
+              LeftWidth = 0
+              TreeDepth = 0 }
+
+        member this.AddBreak =
+            this.AddNode (Jump(None, this.breakTarget)) (this.nextId ()) "break"
+
+        member this.AddContinue =
+            this.AddNode (Jump(None, this.continueTarget)) (this.nextId ()) "continue"
+
+        override this.Collapse: Node option =
+            this.AddNode (AuxNone "") (this.auxBodyEndId) ""
+            let body = base.Collapse
+            { this.prototype with
+                Type = PreconditionLoop(Option.get body, cons.Collapse) }
+            |> Some
 
     end
 
