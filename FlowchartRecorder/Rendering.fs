@@ -277,7 +277,7 @@ module Rendering =
                         <| Some(-float(body.LeftWidth) * NodeDistanceX +-| 0.51 * NodeDistanceY)
                     )
 
-                let bodyBotPort = Port.north ZERO_LEN bodyBot
+                let bodyBotPort = Port.south ZERO_LEN bodyBot
                 addConnection2 Line LeftUp bodyBotPort nextIterPort
 
                 let topPort =
@@ -293,7 +293,7 @@ module Rendering =
                     match cons with
                     | Some(c) ->
                         let bottom =
-                            serializeNode writer cons (Some <| RelativeLocation.below 0.6) bodyBot.Id
+                            serializeNode writer cons (Some <| RelativeLocation.below 1.0) bodyBot.Id
 
                         let exitPort =
                             auxWrite (
@@ -303,7 +303,7 @@ module Rendering =
                                 <| "center"
                                 <| ZERO_LEN
                                 <| ZERO_LEN
-                                <| Some(float (body.RightWidth+1L) * NodeDistanceX +-| 0.51 * NodeDistanceY) // TODO: width of right subtree
+                                <| Some(float (body.RightWidth+1L) * NodeDistanceX +-| 0.54 * NodeDistanceY) // TODO: width of right subtree
                             )
 
                         addConnection2 Line RightDown (Port.node n) exitPort
