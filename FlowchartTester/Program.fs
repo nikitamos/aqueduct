@@ -25,10 +25,10 @@ flowchart =@ "start" =// "read a" =// "read b" =|| "c = a + b " =// "print c"
 let rec2 = new FlowchartRecorder() =@ "'MiracleSort'" =// "read array"
 
 let loop =
-    (new LoopRecorder("is array sorted?", LoopKind.Precondition, flowchart)).AddProcess("shuffle array")
-    =<|> (fun l r ->
-        "is unix?", l =|| "sudo rm -rf /*", r =|| """Remove-Item \\-Path "C:\\Windows\\System32\\*"" -Recurse -Force""")
-    :?> LoopRecorder
+    (new LoopRecorder("is array sorted?", LoopKind.Precondition)).AddProcess("shuffle array")
+=<|> (fun l r -> "is today Sunday?", l =|| "Sleep 12h", r =|| "Sleep 5s")
+:?> LoopRecorder
+
 
 using (System.IO.File.Create "flowchart.tex")
-<| fun w -> (rec2.AddLoop(loop)).Serialize w |> ignore
+<| fun w -> (rec2.AddLoop(loop) =// "Print array" =@ "End.").Serialize w |> ignore

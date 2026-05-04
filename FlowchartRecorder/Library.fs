@@ -71,7 +71,8 @@ type public FlowchartRecorder() =
             |> AddCreatedNode
 
             this
-        member this.AddLoop (l: LoopRecorder) =
+
+        member this.AddLoop(l: LoopRecorder) =
             Option.map AddCreatedNode l.Collapse |> ignore
             this
 
@@ -85,46 +86,44 @@ type public FlowchartRecorder() =
             ()
 
     end
-and public LoopRecorder(text: string, kind: LoopKind, cons: FlowchartRecorder) =
+
+and public LoopRecorder(text: string, kind: LoopKind) as this =
     class
         inherit FlowchartRecorder()
+        let loopConditionId = this.nextId ()
+        let auxBodyEndId = auxId loopConditionId
+        let breakTarget: JumpTarget =
+            if kind = LoopKind.Precondition then
+                BackwardAfter auxBodyEndId
+            else
+                ForwardBefore loopConditionId
+
+        let continueTarget: JumpTarget =
+            if kind = LoopKind.Precondition then
+                BackwardAfter auxBodyEndId
+            else
+                ForwardBefore loopConditionId
         member this.text: string = text
-        member this.loopConditionId = this.nextId ()
-        member this.auxBodyEndId = auxId this.loopConditionId
 
-        member this.breakTarget: JumpTarget =
-            if kind = LoopKind.Precondition then
-                BackwardAfter this.auxBodyEndId
-            else
-                ForwardBefore this.loopConditionId
-
-        member this.continueTarget: JumpTarget =
-            if kind = LoopKind.Precondition then
-                BackwardAfter this.auxBodyEndId
-            else
-                ForwardBefore this.loopConditionId
-
-        member this.prototype =
-            { Id = this.loopConditionId
-              Text = this.text
-              // todo: insert aux cons? or should it be done by renderer?
-              Type = PreconditionLoop(Node.stub, None)
-              RightWidth = 0
-              LeftWidth = 0
-              TreeDepth = 0 }
 
         member this.AddBreak =
-            this.AddNode (Jump(None, this.breakTarget)) (this.nextId ()) "break"
+            this.AddNode (Jump(None, breakTarget)) (this.nextId ()) "break"
 
         member this.AddContinue =
-            this.AddNode (Jump(None, this.continueTarget)) (this.nextId ()) "continue"
+            this.AddNode (Jump(None, continueTarget)) (this.nextId ()) "continue"
 
         override this.Collapse: Node option =
-            this.AddNode (AuxNone "") (this.auxBodyEndId) ""
-            let body = base.Collapse
-            { this.prototype with
-                Type = PreconditionLoop(Option.get body, cons.Collapse) }
-            |> Some
+            this.AddNode (AuxNone "") auxBodyEndId ""
+            let body = Option.get base.Collapse
+            let bodyMapAdd getter = getter body |> (+)
+
+            Some
+            <| { Id = loopConditionId
+                 Text = this.text
+                 Type = PreconditionLoop(body, None)
+                 RightWidth = body.RightWidth
+                 LeftWidth = body.LeftWidth
+                 TreeDepth = body.TreeDepth }
 
     end
 

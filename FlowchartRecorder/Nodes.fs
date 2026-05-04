@@ -83,14 +83,16 @@ module Nodes =
                 TreeDepth = consAddAcc getDepth 1L }
         | PreconditionLoop(body, hasCons) ->
             let cons = Option.orElse hasCons cons
+            System.Console.WriteLine($"body: {body.LeftWidth} L {body.TreeDepth} R {body.RightWidth}")
+            if cons.IsSome then
+                let c = cons.Value
+                System.Console.WriteLine($"cons: {c.LeftWidth} L {c.TreeDepth} R {c.RightWidth}")
             let r = 
                 { node with
                     Type = PreconditionLoop(body, cons)
                     LeftWidth = consAddAcc getLeftWidth 1L |> max <| body.LeftWidth + 1L
                     RightWidth = consAddAcc getRightWidth 1L |> max <| body.RightWidth + 1L
-                    TreeDepth = consAddAcc getDepth body.TreeDepth }
-
-            System.Console.WriteLine($"precond {r}")
+                    TreeDepth = 1L + consAddAcc getDepth body.TreeDepth }
             r
         | PostconditionLoop(body, hasCons) ->
             let cons = Option.orElse hasCons cons
@@ -98,7 +100,7 @@ module Nodes =
             { node with
                 Type = PostconditionLoop(body, cons)
                 LeftWidth = consAddAcc getLeftWidth 1L |> max <| body.LeftWidth + 1L
-                // One extra allocated lane for the right subtree may be left if there
+                // One extra allocated lane for the right subtree may be left empty (?) if there
                 // are no break operators in the loop body
                 RightWidth = consAddAcc getRightWidth 1L |> max <| body.RightWidth + 1L
                 TreeDepth = consAddAcc getDepth body.TreeDepth }
