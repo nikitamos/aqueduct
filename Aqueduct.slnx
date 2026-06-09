@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="FlowchartRecorder/FlowchartRecorder.fsproj" />
+  <Project Path="FlowchartTester/FlowchartTester.fsproj" />
+</Solution>
