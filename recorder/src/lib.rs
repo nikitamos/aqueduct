@@ -1,3 +1,5 @@
+#![feature(box_into_inner)]
+
 #[macro_export]
 /// # Partial update of struct
 /// This macro allows partial update of structures, i.e. mutating
@@ -57,3 +59,5 @@ macro_rules! with {
 mod tst;
 
 pub mod nodes;
+
+pub mod recorder;

@@ -1,6 +1,6 @@
 use crate::nodes::NodeType::AuxNone;
 
-type NodeId = i64;
+pub type NodeId = i64;
 
 #[derive(Debug)]
 pub enum JumpTarget {
@@ -32,9 +32,9 @@ impl Default for NodeType {
 
 #[derive(Default, Debug)]
 pub struct Node {
-    id: NodeId,
-    text: String,
-    typ: NodeType,
+    pub id: NodeId,
+    pub text: String,
+    pub typ: NodeType,
     left: i64,
     right: i64,
     depth: i64,
@@ -62,6 +62,17 @@ pub fn aux_id(node_id: NodeId) -> NodeId {
     node_id + (0x01 << 63)
 }
 impl Node {
+    pub fn new(id: NodeId, text: String, typ: NodeType) -> Self {
+        Self {
+            id,
+            text,
+            typ,
+            left: 0,
+            right: 0,
+            depth: 1,
+        }
+    }
+
     pub fn left(&self) -> i64 {
         self.left
     }
@@ -79,29 +90,29 @@ impl Node {
     }
     /// Returns the tuple of (left, right, depth)
     /// If `this` is `None`, returns default values `(0, 0, 1)`
-    pub fn lrd(this: Option<&Self>) -> (i64, i64, i64) {
-        this.map_or((0, 0, 1), |x| (x.left, x.right, x.depth))
+    pub fn lrd(&self) -> (i64, i64, i64) {
+        (self.left, self.right, self.depth)
     }
-    pub fn update_cons(mut self, cons: Option<Node>) -> Node {
+    pub fn update_cons(mut self, cons: Node) -> Node {
         use NodeType::*;
         println!("update_cons {}", self.id);
-        let (cons_left, cons_right, cons_depth) = Self::lrd(cons.as_ref());
+        let (cons_left, cons_right, cons_depth) = cons.lrd();
         match self.typ.take() {
             Terminal(_) => {
-                with!(self.with_cons_dims(cons.as_ref()) => typ = Terminal(cons.map(Box::new)))
+                with!(self.with_cons_dims(&cons) => typ = Terminal(Some(Box::new(cons))))
             }
             Io(node) => {
-                with!(self.with_cons_dims(cons.as_ref()) => typ = Io(cons.map(Box::new)))
+                with!(self.with_cons_dims(&cons) => typ = Io(Some(Box::new(cons))))
             }
             Process(node) => {
-                with!(self.with_cons_dims(cons.as_ref()) => typ = Process(cons.map(Box::new)))
+                with!(self.with_cons_dims(&cons) => typ = Process(Some(Box::new(cons))))
             }
-            Decision(l, r, has_cons) => {
+            Decision(l, r, _) => {
                 let l_ref = l.as_deref();
                 let r_ref = r.as_deref();
                 let max_proper_depth =
                     1 + i64::max(l_ref.map_or(0, Self::depth), r_ref.map_or(0, Self::depth));
-                let new_cons = cons.map(Box::new).unwrap_or(has_cons);
+                let new_cons = Box::new(cons);
                 with!(self:
                     left = l_ref.map_or(0, Self::full_width).max(cons_left),
                     // FIXME: I have no idea how to translate it from F#
@@ -117,11 +128,11 @@ impl Node {
                 // are no break operators in the loop body
                 let right = body.right.max(cons_right) + 1;
                 let depth = self.depth + body.depth + 1;
-                let cons = cons.map(Box::new).or_else(|| has_cons);
+                let cons = Some(Box::new(cons));
                 with!(self: left, right, depth, typ=PreconditionLoop(body, cons))
             }
             PostconditionLoop(body, has_cons) => {
-                let cons = cons.map(Box::new).or_else(|| has_cons);
+                let cons = Some(Box::new(cons)); 
                 with!(self:
                     left = body.left.max(cons_left) + 1,
                     right = body.right.max(cons_right) + 1,
@@ -135,31 +146,41 @@ impl Node {
             }
         }
     }
-    fn with_cons_dims(self, cons: Option<&Node>) -> Self {
+    fn with_cons_dims(self, cons: &Node) -> Self {
         with!(self:
-            left = cons.map_or(0, |x| x.left),
-            right = cons.map_or(0, |x| x.right),
-            depth = cons.map_or(0, |x| x.depth)+1)
+            left = cons.left,
+            right = cons.right,
+            depth = cons.depth + 1)
     }
+    // fn node_cons(self, prev: Node) -> Option<Node> {
+    //     use NodeType::*;
+    //     match prev.typ {
+    //         Terminal(cons) => {
+    //             let cons_traversed = cons.map(|x| node_cons(Box::into_inner(x), self));
+    //         }
+    //         _ => todo!(),
+    //     }
+    //     todo!()
+    // }
 }
 
-pub fn node_cons(next: Node, prev: Node) -> Node {
-    // let mut new_cont = None;
-    println!("node_cons {}->{}", prev.id, next.id);
-    // let update_cons = |n| Node::update_cons(prev, n);
-    match prev.typ {
-        NodeType::Terminal(cons) => todo!(),
-        NodeType::Io(node) => todo!(),
-        NodeType::Process(node) => todo!(),
-        NodeType::Decision(node, node1, node2) => todo!(),
-        NodeType::PreconditionLoop(node, node1) => todo!(),
-        _ => panic!("unable to continue non-unary node")
-    }
-}
+// pub fn node_cons(next: Node, prev: Node) -> Node {
+//     // let mut new_cont = None;
+//     println!("node_cons {}->{}", prev.id, next.id);
+//     // let update_cons = |n| Node::update_cons(prev, n);
+//     match prev.typ {
+//         NodeType::Terminal(cons) => todo!(),
+//         NodeType::Io(node) => todo!(),
+//         NodeType::Process(node) => todo!(),
+//         NodeType::Decision(node, node1, node2) => todo!(),
+//         NodeType::PreconditionLoop(node, node1) => todo!(),
+//         _ => panic!("unable to continue non-unary node"),
+//     }
+// }
 
-pub fn traverse_to_end(next: Node, cons: Option<Node>) -> Option<Node> {
-    match cons {
-        Some(cons) => Some(node_cons(cons, next)),
-        None => Some(next),
-    }
-}
+// pub fn traverse_to_end(next: Node, cons: Option<Node>) -> Option<Node> {
+//     match cons {
+//         Some(cons) => Some(node_cons(cons, next)),
+//         None => Some(next),
+//     }
+// }
