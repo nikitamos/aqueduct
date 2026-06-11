@@ -1,186 +1,182 @@
-use crate::nodes::NodeType::AuxNone;
+use std::{
+    cell::RefCell,
+    fmt::Debug,
+    rc::{Rc, Weak},
+};
 
-pub type NodeId = i64;
+pub type NodeId = i32;
+type MaybeNode = Option<Rc<Node>>;
+type WeakNode = Option<Weak<Node>>;
 
 #[derive(Debug)]
-pub enum JumpTarget {
-    ForwardAfter(NodeId),
-    ForwardBefore(NodeId),
-    BackwardBefore(NodeId),
-    BackwardAfter(NodeId),
+pub enum JumpDirection {
+    ForwardAfter(WeakNode),
+    ForwardBefore(WeakNode),
+    BackwardBefore(WeakNode),
+    BackwardAfter(WeakNode),
 }
 
-type MaybeNext = Option<Box<Node>>;
 #[derive(Debug)]
 pub enum NodeType {
-    Terminal(MaybeNext),
-    Io(MaybeNext),
-    Process(MaybeNext),
-    Decision(MaybeNext, MaybeNext, Box<Node>),
-    AuxNone(String),
-    AuxReturn(String),
-    Jump(Option<Box<Node>>, JumpTarget),
-    PreconditionLoop(Box<Node>, MaybeNext),
-    PostconditionLoop(Box<Node>, MaybeNext),
-}
-
-impl Default for NodeType {
-    fn default() -> Self {
-        Self::AuxNone(String::new())
-    }
-}
-
-#[derive(Default, Debug)]
-pub struct Node {
-    pub id: NodeId,
-    pub text: String,
-    pub typ: NodeType,
-    left: i64,
-    right: i64,
-    depth: i64,
+    Terminal(MaybeNode),
+    Io(MaybeNode),
+    Process(MaybeNode),
+    Decision {
+        l: MaybeNode,
+        r: MaybeNode,
+        next: MaybeNode,
+    },
+    Jump {
+        target: WeakNode,
+        direction: JumpDirection,
+    },
+    PreconditionLoop {
+        body: MaybeNode,
+        exit: MaybeNode,
+    },
+    PostconditionLoop {
+        body: MaybeNode,
+        exit: MaybeNode,
+    },
 }
 
 impl NodeType {
-    pub(crate) fn type_tikz(&self) -> Option<&'static str> {
+    fn next_mut(&mut self) -> Option<&mut MaybeNode> {
         match self {
-            NodeType::Terminal(node) => Some("term"),
-            NodeType::Io(node) => Some("io"),
-            NodeType::Process(node) => Some("instr"),
-            NodeType::Decision(..)
-            | NodeType::PreconditionLoop(..)
-            | NodeType::PostconditionLoop(..) => Some("decision"),
-            NodeType::AuxNone(_) | NodeType::AuxReturn(_) => Some(""),
-            NodeType::Jump(..) => None,
+            NodeType::Terminal(node) | NodeType::Io(node) | NodeType::Process(node) => Some(node),
+            NodeType::Decision { next, .. } => Some(next),
+            NodeType::Jump { .. } => None,
+            NodeType::PreconditionLoop { exit, .. } | NodeType::PostconditionLoop { exit, .. } => {
+                Some(exit)
+            }
         }
     }
-    fn take(&mut self) -> Self {
-        std::mem::replace(self, AuxNone(String::new()))
+    fn set_next(&mut self, next: Rc<Node>) {
+        let Some(cur_next) = self.next_mut() else {
+            return;
+        };
+        if let Some(cur_next) = cur_next {
+            next.insert_after(Rc::clone(cur_next));
+        }
+        *cur_next = Some(next);
     }
 }
-#[inline(always)]
-pub fn aux_id(node_id: NodeId) -> NodeId {
-    node_id + (0x01 << 63)
+
+#[derive(Debug)]
+pub struct NodeInner {
+    text: String,
+    left: i32,
+    right: i32,
+    depth: i32,
+    typ: NodeType,
+    parent: WeakNode,
+    next: MaybeNode,
 }
+
+impl NodeInner {
+    fn remove_subtree(&mut self) {
+        if let Some(child) = self.typ.next_mut() {
+            *child = None;
+        }
+    }
+    fn lrd(&self) -> (i32, i32, i32) {
+        (self.left, self.right, self.depth)
+    }
+}
+
+pub struct Node {
+    inner: RefCell<NodeInner>,
+}
+
+impl Debug for Node {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.inner().fmt(f)
+    }
+}
+
 impl Node {
-    pub fn new(id: NodeId, text: String, typ: NodeType) -> Self {
-        Self {
-            id,
-            text,
-            typ,
-            left: 0,
-            right: 0,
-            depth: 1,
-        }
+    pub fn new(text: String, typ: NodeType) -> Rc<Self> {
+        Rc::new(Self {
+            inner: RefCell::new(NodeInner {
+                text,
+                typ,
+                left: 0,
+                right: 0,
+                depth: 1,
+                parent: None,
+                next: None,
+            }),
+        })
+    }
+    fn inner(&self) -> std::cell::Ref<'_, NodeInner> {
+        self.inner.borrow()
+    }
+    fn inner_mut(&self) -> std::cell::RefMut<'_, NodeInner> {
+        self.inner.borrow_mut()
     }
 
-    pub fn left(&self) -> i64 {
-        self.left
+    pub fn left(&self) -> i32 {
+        self.inner().left
     }
 
-    pub fn right(&self) -> i64 {
-        self.right
+    pub fn right(&self) -> i32 {
+        self.inner().right
     }
 
-    pub fn full_width(&self) -> i64 {
-        self.right + self.left + 1
+    pub fn full_width(&self) -> i32 {
+        let inner = self.inner();
+        inner.right + inner.left + 1
     }
 
-    pub fn depth(&self) -> i64 {
-        self.depth
+    pub fn depth(&self) -> i32 {
+        self.inner().depth
     }
     /// Returns the tuple of (left, right, depth)
     /// If `this` is `None`, returns default values `(0, 0, 1)`
-    pub fn lrd(&self) -> (i64, i64, i64) {
-        (self.left, self.right, self.depth)
+    pub fn lrd(&self) -> (i32, i32, i32) {
+        self.inner().lrd()
     }
-    pub fn update_cons(mut self, cons: Node) -> Node {
-        use NodeType::*;
-        println!("update_cons {}", self.id);
-        let (cons_left, cons_right, cons_depth) = cons.lrd();
-        match self.typ.take() {
-            Terminal(_) => {
-                with!(self.with_cons_dims(&cons) => typ = Terminal(Some(Box::new(cons))))
+
+    /// Inserts `cons` right after self.
+    pub fn insert_after(&self, cons: Rc<Node>) {
+        let mut inner = self.inner_mut();
+        inner.typ.set_next(cons);
+        // TODO: update the tree
+        // todo!()
+    }
+
+    pub fn insert_before(self: Rc<Self>, parent: Rc<Node>) {
+        parent.insert_after(Rc::clone(&self));
+        let mut inner = self.inner_mut();
+        todo!()
+    }
+
+    pub fn remove(self: Rc<Self>) {
+        let mut inner = self.inner_mut();
+        let Some(parent) = inner.parent.as_ref().unwrap().upgrade() else {
+            todo!()
+        };
+        // parent.
+    }
+    pub fn update_subtree_dimensions(&self, depth: i32) -> (i32, i32, i32) {
+        let mut inner = self.inner_mut();
+        match &inner.typ {
+            NodeType::Terminal(next) | NodeType::Io(next) | NodeType::Process(next) => {
+                if let Some(next) = next {
+                    let (l, r, _) = next.update_subtree_dimensions(depth + 1);
+                    inner.left = l;
+                    inner.right = r;
+                } else {
+                    inner.left = 0;
+                    inner.right = 0;
+                }
+                inner.depth = depth;
             }
-            Io(node) => {
-                with!(self.with_cons_dims(&cons) => typ = Io(Some(Box::new(cons))))
-            }
-            Process(node) => {
-                with!(self.with_cons_dims(&cons) => typ = Process(Some(Box::new(cons))))
-            }
-            Decision(l, r, _) => {
-                let l_ref = l.as_deref();
-                let r_ref = r.as_deref();
-                let max_proper_depth =
-                    1 + i64::max(l_ref.map_or(0, Self::depth), r_ref.map_or(0, Self::depth));
-                let new_cons = Box::new(cons);
-                with!(self:
-                    left = l_ref.map_or(0, Self::full_width).max(cons_left),
-                    // FIXME: I have no idea how to translate it from F#
-                    right = (cons_right+1).max(r_ref.map_or(1, Self::right)),
-                    // If no continuation, increase depth to insert an auxiliary reconcile node
-                    depth = new_cons.depth + max_proper_depth,
-                    typ = Decision(l, r, new_cons)
-                )
-            }
-            PreconditionLoop(body, has_cons) => {
-                let left = body.left.max(cons_left) + 1;
-                // One extra allocated lane for the right subtree may be left empty (?) if there
-                // are no break operators in the loop body
-                let right = body.right.max(cons_right) + 1;
-                let depth = self.depth + body.depth + 1;
-                let cons = Some(Box::new(cons));
-                with!(self: left, right, depth, typ=PreconditionLoop(body, cons))
-            }
-            PostconditionLoop(body, has_cons) => {
-                let cons = Some(Box::new(cons)); 
-                with!(self:
-                    left = body.left.max(cons_left) + 1,
-                    right = body.right.max(cons_right) + 1,
-                    depth = body.depth + cons_depth,
-                    typ = PostconditionLoop(body, cons)
-                )
-            }
-            typ @ AuxNone(_) | typ @ AuxReturn(_) | typ @ Jump(..) => {
-                eprintln!("updateCons called on node without cons");
-                with!(self: typ)
-            }
+            NodeType::Decision { l, r, next } => todo!(),
+            NodeType::Jump { target, direction } => todo!(),
+            NodeType::PreconditionLoop { body, exit } => todo!(),
+            NodeType::PostconditionLoop { body, exit } => todo!(),
         }
+        inner.lrd()
     }
-    fn with_cons_dims(self, cons: &Node) -> Self {
-        with!(self:
-            left = cons.left,
-            right = cons.right,
-            depth = cons.depth + 1)
-    }
-    // fn node_cons(self, prev: Node) -> Option<Node> {
-    //     use NodeType::*;
-    //     match prev.typ {
-    //         Terminal(cons) => {
-    //             let cons_traversed = cons.map(|x| node_cons(Box::into_inner(x), self));
-    //         }
-    //         _ => todo!(),
-    //     }
-    //     todo!()
-    // }
 }
-
-// pub fn node_cons(next: Node, prev: Node) -> Node {
-//     // let mut new_cont = None;
-//     println!("node_cons {}->{}", prev.id, next.id);
-//     // let update_cons = |n| Node::update_cons(prev, n);
-//     match prev.typ {
-//         NodeType::Terminal(cons) => todo!(),
-//         NodeType::Io(node) => todo!(),
-//         NodeType::Process(node) => todo!(),
-//         NodeType::Decision(node, node1, node2) => todo!(),
-//         NodeType::PreconditionLoop(node, node1) => todo!(),
-//         _ => panic!("unable to continue non-unary node"),
-//     }
-// }
-
-// pub fn traverse_to_end(next: Node, cons: Option<Node>) -> Option<Node> {
-//     match cons {
-//         Some(cons) => Some(node_cons(cons, next)),
-//         None => Some(next),
-//     }
-// }

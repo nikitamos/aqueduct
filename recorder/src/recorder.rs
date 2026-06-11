@@ -1,70 +1,79 @@
-use std::{borrow::Borrow, collections::HashMap};
+#![macro_use]
+
+use std::rc::Rc;
 
 use crate::nodes::{Node, NodeId, NodeType};
 
 #[derive(Debug, Default)]
 pub struct FlowchartRecorder {
-    nodes: Vec<Node>,
+    root: Option<Rc<Node>>,
     invalid: bool,
 }
 
 macro_rules! push_node {
     ($self:ident $typ:ident $text:expr) => {{
-        $self.nodes.push(Node::new(
-            $self.nodes.len() as i64 + 1,
-            $text.into(),
-            NodeType::$typ(None),
-        ));
-        $self.invalid = true;
-        $self
-    }};
+                            $self.insert_or_set_root(Node::new($text.into(), NodeType::$typ(None)));
+                            $self.invalid = true;
+                            $self
+                        }};
 }
 
 impl FlowchartRecorder {
-    pub fn add_terminal(mut self, text: impl Into<String>) -> Self {
+    pub fn new() -> Self {
+        Self {
+            root: None,
+            invalid: false,
+        }
+    }
+
+    fn insert_or_set_root(&mut self, node: Rc<Node>) {
+        if let Some(ref root) = self.root {
+            root.insert_after(node);
+        } else {
+            self.root = Some(node);
+        }
+    }
+    pub fn add_terminal(&mut self, text: impl Into<String>) -> &mut Self {
         push_node!(self Terminal text)
     }
 
-    pub fn add_io(mut self, text: impl Into<String>) -> Self {
+    pub fn add_io(&mut self, text: impl Into<String>) -> &mut Self {
         push_node!(self Io text)
     }
 
-    pub fn add_process(mut self, text: impl Into<String>) -> Self {
+    pub fn add_process(&mut self, text: impl Into<String>) -> &mut Self {
         push_node!(self Process text)
     }
 
-    pub fn collect(mut self) -> DynamicFlowchart {
-        if self.invalid {
-            // We should start from the bottom
-            let nodes_reversed = self.nodes.into_iter().rev();
-            nodes_reversed.reduce(|acc, parent| {
-                parent.update_cons(acc)
-            });
-
-            // nodes_reversed.
-
+    pub fn collect(self) -> Option<DynamicFlowchart> {
+        if let Some(root) = self.root {
+            root.update_subtree_dimensions(0);
+            Some(DynamicFlowchart { root })
+        } else {
+            None
         }
-        todo!()
     }
 }
 
+#[derive(Debug)]
 pub struct DynamicFlowchart {
-    nodes: HashMap<NodeId, Node>
+    root: Rc<Node>,
 }
 
+#[macro_export]
 macro_rules! flowchart_next_helper {
     [$rec:ident] => {};
     [$rec:ident @ $lit:literal $($cons:tt)*] => {
-        $rec.add_terminal($lit);
-        flowchart_next_helper![$rec $($cons)*];
+        let mut rec = $rec.add_terminal($lit);
+        $crate::flowchart_next_helper![rec $($cons)*];
     };
     [$rec:ident / $lit:literal $($cons:tt)*] => {
-        $rec.add_io($lit);
-        flowchart_next_helper![$rec $($cons)*];
+        let mut rec = $rec.add_io($lit);
+        $crate::flowchart_next_helper![rec $($cons)*];
     };
     [$rec:ident = $lit:literal $($cons:tt)*] => {
-        $rec.add_process($lit);
-        flowchart_next_helper![$rec $($cons)*];
+        let mut rec = $rec.add_process($lit);
+        $crate::flowchart_next_helper![rec $($cons)*];
     };
     [$rec:ident <> $lit:literal $($cons:tt)*] => {
         panic!("Decisions are not implemented")
@@ -75,8 +84,8 @@ macro_rules! flowchart_next_helper {
 macro_rules! flowchart {
     {$($input:tt)*} => {
         {
-            let recorder = FlowchartRecorder::default();
-            flowchart_next_helper![recorder $($input)*];
+            let mut recorder = $crate::recorder::FlowchartRecorder::default();
+            $crate::flowchart_next_helper![recorder $($input)*];
             recorder.collect()
         }
     };

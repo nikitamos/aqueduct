@@ -1,4 +1,4 @@
-#![feature(box_into_inner)]
+#![macro_use]
 
 #[macro_export]
 /// # Partial update of struct
