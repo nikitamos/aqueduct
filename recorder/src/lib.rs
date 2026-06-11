@@ -56,8 +56,6 @@ macro_rules! with {
   [$y:ident;] => {}
 }
 
-mod tst;
-
 pub mod nodes;
-
 pub mod recorder;
+pub mod rendering;
