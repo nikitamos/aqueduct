@@ -51,6 +51,16 @@ impl NodeType {
             }
         }
     }
+    fn next(&self) -> MaybeNode {
+        match self {
+            NodeType::Terminal(node) | NodeType::Io(node) | NodeType::Process(node) => node.clone(),
+            NodeType::Decision { next, .. } => next.clone(),
+            NodeType::Jump { .. } => None,
+            NodeType::PreconditionLoop { exit, .. } | NodeType::PostconditionLoop { exit, .. } => {
+                exit.clone()
+            }
+        }
+    }
     fn set_next(&mut self, next: Rc<Node>) {
         let Some(cur_next) = self.next_mut() else {
             return;
@@ -178,5 +188,17 @@ impl Node {
             NodeType::PostconditionLoop { body, exit } => todo!(),
         }
         inner.lrd()
+    }
+    pub fn typ<T>(&self, map_typ: impl FnOnce(&NodeType) -> T) -> T {
+        map_typ(&self.inner().typ)
+    }
+    pub fn parent(&self) -> Option<Rc<Node>> {
+        self.inner().parent.as_ref().map(Weak::upgrade).flatten()
+    }
+    pub fn next(&self) -> Option<Rc<Node>> {
+        self.inner().typ.next()
+    }
+    pub fn text(&self) -> String {
+        self.inner().text.clone()
     }
 }

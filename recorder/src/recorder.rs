@@ -60,6 +60,12 @@ pub struct DynamicFlowchart {
     root: Rc<Node>,
 }
 
+impl DynamicFlowchart {
+    pub fn take_root(self) -> Rc<Node> {
+        self.root
+    }
+}
+
 #[macro_export]
 macro_rules! flowchart_next_helper {
     [$rec:ident] => {};

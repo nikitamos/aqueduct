@@ -5,9 +5,24 @@ pub enum LengthUnit {
     SizeB,
     ArrowOffset,
 }
-use std::ops::Mul;
+
+impl Debug for LengthUnit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NodeDistanceX => write!(f, "<DX>"),
+            Self::NodeDistanceY => write!(f, "<DY>"),
+            Self::SizeA => write!(f, "<A>"),
+            Self::SizeB => write!(f, "<B>"),
+            Self::ArrowOffset => write!(f, "<ArOft>"),
+        }
+    }
+}
+
+use std::{fmt::Debug, ops::Mul, rc::Rc};
 
 pub use LengthUnit::*;
+
+use crate::nodes::{Node, NodeType};
 
 impl Mul<LengthUnit> for f32 {
     type Output = LengthSpec;
@@ -18,10 +33,15 @@ impl Mul<LengthUnit> for f32 {
         }
     }
 }
-
 pub struct LengthSpec {
     pub measure: f32,
     pub unit: LengthUnit,
+}
+
+impl Debug for LengthSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?} {:?}", self.measure, self.unit)
+    }
 }
 
 impl LengthSpec {
@@ -31,6 +51,7 @@ impl LengthSpec {
     };
 }
 
+#[derive(Debug)]
 pub struct RelativeLocation {
     pub shift_x: LengthSpec,
     pub shift_y: LengthSpec,
@@ -68,19 +89,98 @@ impl RelativeLocation {
     }
 }
 
-pub enum ArrowTip {
-    Line, Arrow, DotArrow
+#[derive(Debug)]
+pub enum Location<Id = ()> {
+    Relative { node: Id, loc: RelativeLocation },
+    Grid { x: f32, y: f32 },
 }
 
-pub struct Block<'a> {
-    text: &'a str,
+pub enum ArrowTip {
+    Line,
+    Arrow,
+    DotArrow,
+}
+
+pub enum ArrowShape {
+    Straight,
+    HorizontalVertical,
+    VerticalHorizontal,
+}
+
+impl ArrowShape {
+    pub const LEFT_DOWN: Self = Self::HorizontalVertical;
+    pub const RIGHT_DOWN: Self = Self::HorizontalVertical;
+    pub const LEFT_UP: Self = Self::HorizontalVertical;
+    pub const RIGHT_UP: Self = Self::HorizontalVertical;
+
+    pub const DOWN_LEFT: Self = Self::VerticalHorizontal;
+    pub const DOWN_RIGHT: Self = Self::VerticalHorizontal;
+    pub const UP_LEFT: Self = Self::VerticalHorizontal;
+    pub const UP_RIGHT: Self = Self::VerticalHorizontal;
+}
+
+pub enum BlockShape {
+    Rect,
+    Terminal,
+    Parallelogram,
+    ChamferedRectUp,
+    ChamferedRectDown,
+    Diamond,
+    Circle,
+}
+
+pub struct Block {
+    pub text: String,
+    pub shape: BlockShape,
 }
 
 pub trait Renderer {
-    fn add_arrow();
-    fn add_block();
+    type BlockId: Eq;
+    fn add_arrow(&mut self, origin: Self::BlockId, destination: Self::BlockId);
+    fn add_block(&mut self, location: Location<Self::BlockId>, block: Block) -> Self::BlockId;
 }
 
 /// Same as [`Renderer`], but also supports
 /// removal
 pub trait DynamicRenderer: Renderer {}
+
+pub fn render(renderer: &mut impl Renderer, root: Rc<Node>) {
+    render_impl(root, renderer, Location::Grid { x: 0.0, y: 0.0 });
+}
+
+fn render_impl<R: Renderer>(
+    node: Rc<Node>,
+    renderer: &mut R,
+    location: Location<R::BlockId>,
+) -> Location<R::BlockId> {
+    let new_loc = lay_subtree(&node, renderer, location);
+    if let Some(next) = node.next() {
+        render_impl(next, renderer, new_loc)
+    } else {
+        new_loc
+    }
+}
+
+fn lay_subtree<R: Renderer>(
+    node: &Node,
+    renderer: &mut R,
+    location: Location<R::BlockId>,
+) -> Location<R::BlockId> {
+    let (shape, loc) = node.typ(|t| match t {
+        NodeType::Terminal(_) => (BlockShape::Terminal, RelativeLocation::below(1.0)),
+        NodeType::Io(_) => (BlockShape::Parallelogram, RelativeLocation::below(1.0)),
+        NodeType::Process(_) => (BlockShape::Rect, RelativeLocation::below(1.0)),
+        NodeType::Decision { l, r, next } => todo!(),
+        NodeType::Jump { target, direction } => todo!(),
+        NodeType::PreconditionLoop { body, exit } => todo!(),
+        NodeType::PostconditionLoop { body, exit } => todo!(),
+    });
+    let node = renderer.add_block(
+        location,
+        Block {
+            text: node.text(),
+            shape,
+        },
+    );
+    Location::Relative { node, loc }
+}
