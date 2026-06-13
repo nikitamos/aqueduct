@@ -184,3 +184,5 @@ fn lay_subtree<R: Renderer>(
     );
     Location::Relative { node, loc }
 }
+
+pub mod latex;
