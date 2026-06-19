@@ -1,3 +1,4 @@
+#[derive(Clone, Copy)]
 pub enum LengthUnit {
     NodeDistanceX,
     NodeDistanceY,
@@ -33,6 +34,8 @@ impl Mul<LengthUnit> for f32 {
         }
     }
 }
+
+#[derive(Clone, Copy)]
 pub struct LengthSpec {
     pub measure: f32,
     pub unit: LengthUnit,
@@ -92,6 +95,7 @@ impl RelativeLocation {
 #[derive(Debug)]
 pub enum Location<Id = ()> {
     Relative { node: Id, loc: RelativeLocation },
+    RelativeGrid { node: Id, dx: i32, dy: i32 },
     Grid { x: f32, y: f32 },
 }
 
@@ -119,6 +123,13 @@ impl ArrowShape {
     pub const UP_RIGHT: Self = Self::VerticalHorizontal;
 }
 
+pub struct Arrow<BlockId> {
+    pub tip: ArrowTip,
+    pub shape: ArrowShape,
+    pub origin: BlockId,
+    pub destination: BlockId,
+}
+
 pub enum BlockShape {
     Rect,
     Terminal,
@@ -136,8 +147,12 @@ pub struct Block {
 
 pub trait Renderer {
     type BlockId: Eq;
-    fn add_arrow(&mut self, origin: Self::BlockId, destination: Self::BlockId);
-    fn add_block(&mut self, location: Location<Self::BlockId>, block: Block) -> Self::BlockId;
+    fn add_arrow(&mut self, arrow: Arrow<Self::BlockId>);
+    fn add_block(
+        &mut self,
+        location: Location<Self::BlockId>,
+        block: Block,
+    ) -> std::io::Result<Self::BlockId>;
 }
 
 /// Same as [`Renderer`], but also supports
@@ -161,6 +176,9 @@ fn render_impl<R: Renderer>(
     }
 }
 
+/// Lays out proper subtree of given node, placing the node itself
+/// at `location`.
+/// Returns the location where the following node should be placed.
 fn lay_subtree<R: Renderer>(
     node: &Node,
     renderer: &mut R,
@@ -181,8 +199,46 @@ fn lay_subtree<R: Renderer>(
             text: node.text(),
             shape,
         },
-    );
+    ).expect("renderer failed");
     Location::Relative { node, loc }
 }
 
 pub mod latex;
+
+pub struct SizeSettings {
+    pub size_a: f64,
+    pub size_b: f64,
+    pub node_distance_x: f64,
+    pub node_distance_y: f64,
+    pub arrow_offset: f64,
+}
+
+impl Default for SizeSettings {
+    fn default() -> Self {
+        const A: f64 = 20.0;
+        const NODE_DISTANCE: f64 = 1.5 * A;
+        Self {
+            size_a: A,
+            size_b: 0.5 * A,
+            node_distance_x: 1.6 * NODE_DISTANCE,
+            node_distance_y: NODE_DISTANCE,
+            arrow_offset: 2.0,
+        }
+    }
+}
+
+impl SizeSettings {
+    pub fn to_mm(&self, length: LengthSpec) -> f64 {
+        (length.measure as f64) * self.unit_to_mm(length.unit)
+    }
+
+    pub fn unit_to_mm(&self, unit: LengthUnit) -> f64 {
+        match unit {
+            NodeDistanceX => self.node_distance_x,
+            NodeDistanceY => self.node_distance_y,
+            SizeA => self.size_a,
+            SizeB => self.size_b,
+            ArrowOffset => self.arrow_offset,
+        }
+    }
+}
