@@ -87,6 +87,36 @@ impl LaTeXLocation {
     }
 }
 
+pub struct LaTeXArrow(Arrow<u32>);
+impl LaTeXArrow {
+    pub fn tip_repr(&self) -> &'static str {
+        match self.0.tip {
+            super::ArrowTip::Line => "line",
+            super::ArrowTip::Arrow => "arrow",
+            super::ArrowTip::DotArrow => "dothead",
+        }
+    }
+    pub fn shape_repr(&self) -> &'static str {
+        match self.0.shape {
+            super::ArrowShape::Straight => "--",
+            super::ArrowShape::HorizontalVertical => "-|",
+            super::ArrowShape::VerticalHorizontal => "|-",
+        }
+    }
+}
+impl Display for LaTeXArrow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            r"\draw [{}] (n{}) {} (n{});",
+            self.tip_repr(),
+            self.0.origin,
+            self.shape_repr(),
+            self.0.destination
+        )
+    }
+}
+
 pub struct LaTeXRenderer<W: Write> {
     last_id: u32,
     out_stream: W,
@@ -102,7 +132,7 @@ impl<W: Write> Renderer for LaTeXRenderer<W> {
     type BlockId = u32;
 
     fn add_arrow(&mut self, arrow: Arrow<Self::BlockId>) {
-        todo!()
+        let _ = writeln!(self.out_stream, "{}", LaTeXArrow(arrow));
     }
 
     fn add_block(

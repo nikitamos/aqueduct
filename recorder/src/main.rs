@@ -1,7 +1,6 @@
 use aqueduct::{
     flowchart,
-    recorder::FlowchartRecorder,
-    rendering::{Arrow, Renderer, latex::LaTeXRenderer, render},
+    rendering::{latex::LaTeXRenderer, render},
 };
 
 fn main() {

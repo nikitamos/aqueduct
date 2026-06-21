@@ -146,13 +146,14 @@ pub struct Block {
 }
 
 pub trait Renderer {
-    type BlockId: Eq;
+    type BlockId: Eq + Clone;
     fn add_arrow(&mut self, arrow: Arrow<Self::BlockId>);
     fn add_block(
         &mut self,
         location: Location<Self::BlockId>,
         block: Block,
     ) -> std::io::Result<Self::BlockId>;
+    // fn add_reconcile_node(&mut self, location: Location<Self::BlockId>);
 }
 
 /// Same as [`Renderer`], but also supports
@@ -167,40 +168,65 @@ fn render_impl<R: Renderer>(
     node: Rc<Node>,
     renderer: &mut R,
     location: Location<R::BlockId>,
-) -> Location<R::BlockId> {
-    let new_loc = lay_subtree(&node, renderer, location);
+) -> R::BlockId {
+    let subtree = lay_subtree(&node, renderer, location);
     if let Some(next) = node.next() {
-        render_impl(next, renderer, new_loc)
-    } else {
-        new_loc
+        let next_node = render_impl(next, renderer, subtree.next_location);
+        renderer.add_arrow(Arrow {
+            tip: ArrowTip::Line,
+            shape: ArrowShape::Straight,
+            origin: subtree.last,
+            destination: next_node.clone(),
+        });
     }
+    subtree.first
+}
+
+#[non_exhaustive]
+pub struct SubtreeLayout<BlockId> {
+    pub first: BlockId,
+    pub last: BlockId,
+    pub next_location: Location<BlockId>,
 }
 
 /// Lays out proper subtree of given node, placing the node itself
 /// at `location`.
-/// Returns the location where the following node should be placed.
+/// Returns the last node in the subtree and location where the following
+/// node should be placed.
+#[rustfmt::skip]
 fn lay_subtree<R: Renderer>(
     node: &Node,
     renderer: &mut R,
     location: Location<R::BlockId>,
-) -> Location<R::BlockId> {
-    let (shape, loc) = node.typ(|t| match t {
-        NodeType::Terminal(_) => (BlockShape::Terminal, RelativeLocation::below(1.0)),
-        NodeType::Io(_) => (BlockShape::Parallelogram, RelativeLocation::below(1.0)),
-        NodeType::Process(_) => (BlockShape::Rect, RelativeLocation::below(1.0)),
-        NodeType::Decision { l, r, next } => todo!(),
-        NodeType::Jump { target, direction } => todo!(),
-        NodeType::PreconditionLoop { body, exit } => todo!(),
-        NodeType::PostconditionLoop { body, exit } => todo!(),
-    });
-    let node = renderer.add_block(
-        location,
-        Block {
-            text: node.text(),
-            shape,
-        },
-    ).expect("renderer failed");
-    Location::Relative { node, loc }
+) -> SubtreeLayout<R::BlockId> {
+    let (shape, next_loc) = node.typ(|t| {
+        match t {
+            NodeType::Terminal(_) => (BlockShape::Terminal, RelativeLocation::below(1.0)),
+            NodeType::Io(_) => (BlockShape::Parallelogram, RelativeLocation::below(1.0)),
+            NodeType::Process(_) => (BlockShape::Rect, RelativeLocation::below(1.0)),
+            NodeType::Decision { l, r, next } => todo!(),
+            NodeType::Jump { target, direction } => todo!(),
+            NodeType::PreconditionLoop { body, exit } => todo!(),
+            NodeType::PostconditionLoop { body, exit } => todo!(),
+        }
+    }); // For some reason (probably a bug) rustfmt doesn't insert closing brace here
+    let node = renderer
+        .add_block(
+            location,
+            Block {
+                text: node.text(),
+                shape,
+            },
+        )
+        .expect("renderer failed");
+    SubtreeLayout {
+        first: node.clone(),
+        last: node.clone(),
+        next_location: Location::Relative {
+            node,
+            loc: next_loc,
+        }
+    }
 }
 
 pub mod latex;
