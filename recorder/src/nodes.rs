@@ -41,6 +41,8 @@ pub enum NodeType {
 }
 
 impl NodeType {
+    /// Returns mutable reference to the next node if it exists
+    /// or [`None`] if is not supported by the node type
     fn next_mut(&mut self) -> Option<&mut MaybeNode> {
         match self {
             NodeType::Terminal(node) | NodeType::Io(node) | NodeType::Process(node) => Some(node),
@@ -61,14 +63,30 @@ impl NodeType {
             }
         }
     }
-    fn set_next(&mut self, next: Rc<Node>) {
-        let Some(cur_next) = self.next_mut() else {
-            return;
+    /// # Summary
+    /// Sets the next node to `next`. If `self` already
+    /// has next node, it is reparented to the `next`.
+    /// `next` must have no continuation; if it has continuation,
+    /// this function is no-op and returns `false`.
+    ///
+    /// # Returns
+    /// - `true` if `next` was updated successfully.
+    /// - `false` if `self` does not support continuations
+    ///   or `next` has children.
+    fn set_next(&mut self, next: Rc<Node>) -> bool {
+        let Some(old_next) = self.next_mut() else {
+            return false;
         };
-        if let Some(cur_next) = cur_next {
-            next.insert_after(Rc::clone(cur_next));
+        if let Some(old_next) = old_next {
+            if next.next().is_some() {
+                return false;
+            }
+            next.insert_after(Rc::clone(old_next));
+            *old_next = next;
+        } else {
+            *old_next = Some(next);
         }
-        *cur_next = Some(next);
+        true
     }
 }
 

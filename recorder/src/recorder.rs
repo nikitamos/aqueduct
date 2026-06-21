@@ -7,15 +7,16 @@ use crate::nodes::{Node, NodeId, NodeType};
 #[derive(Debug, Default)]
 pub struct FlowchartRecorder {
     root: Option<Rc<Node>>,
+    last: Option<Rc<Node>>,
     invalid: bool,
 }
 
 macro_rules! push_node {
     ($self:ident $typ:ident $text:expr) => {{
-                            $self.insert_or_set_root(Node::new($text.into(), NodeType::$typ(None)));
-                            $self.invalid = true;
-                            $self
-                        }};
+                $self.insert_or_set_root(Node::new($text.into(), NodeType::$typ(None)));
+                $self.invalid = true;
+                $self
+            }};
 }
 
 impl FlowchartRecorder {
@@ -23,15 +24,19 @@ impl FlowchartRecorder {
         Self {
             root: None,
             invalid: false,
+            last: None,
         }
     }
 
     fn insert_or_set_root(&mut self, node: Rc<Node>) {
-        if let Some(ref root) = self.root {
-            root.insert_after(node);
+        if self.root.is_some()
+            && let Some(ref last) = self.last
+        {
+            last.insert_after(Rc::clone(&node));
         } else {
-            self.root = Some(node);
+            self.root = Some(Rc::clone(&node));
         }
+        self.last = Some(node);
     }
     pub fn add_terminal(&mut self, text: impl Into<String>) -> &mut Self {
         push_node!(self Terminal text)
