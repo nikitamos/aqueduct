@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use crate::nodes::{Node, NodeId, NodeType};
+use crate::nodes::{Node, NodeType};
 
 #[derive(Debug, Default)]
 pub struct FlowchartRecorder {

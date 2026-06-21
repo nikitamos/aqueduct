@@ -1,4 +1,4 @@
-use std::fmt::{Display, write};
+use std::fmt::Display;
 use std::io::Write;
 
 use crate::rendering::LengthUnit::{NodeDistanceX, NodeDistanceY};
@@ -152,7 +152,7 @@ impl<W: Write> Renderer for LaTeXRenderer<W> {
                 LaTeXLocation::write_grid(grid, &mut self.out_stream)?;
                 self.open_options(&block)?;
             }
-            Location::RelativeGrid { node, dx, dy } => unreachable!(),
+            Location::RelativeGrid { node: _, dx: _, dy: _ } => unreachable!(),
         };
         self.close_options_and_finalize(block)?;
         Ok(id)
