@@ -1,6 +1,0 @@
-<Solution>
-  <Project Path="FlowchartRecorder/FlowchartRecorder.fsproj" />
-  <Project Path="FlowchartTester/FlowchartTester.fsproj" />
-  <Project Path="WebUI.Client/WebUI.Client.fsproj" />
-  <Project Path="WebUI.Server/WebUI.Server.fsproj" />
-</Solution>
