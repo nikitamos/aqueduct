@@ -173,19 +173,7 @@ pub trait Renderer {
         location: Location<Self::BlockId>,
         block: Block,
     ) -> std::io::Result<Self::BlockId>;
-    fn create_scope<'s>(
-        &'s self,
-        exit: Self::BlockId,
-        origin: Location<Self::BlockId>,
-        parent: Self::BlockId,
-        entrance_shape: ArrowShape,
-        entrance_tip: ArrowTip,
-    ) -> impl Scope + 's;
-    fn create_scope_exit(&self) -> Self::BlockId;
-    // fn add_reconcile_node(&mut self, location: Location<Self::BlockId>);
 }
-
-pub trait Scope: Renderer {}
 
 /// Same as [`Renderer`], but also supports
 /// removal
