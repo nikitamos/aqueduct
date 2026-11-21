@@ -165,8 +165,6 @@ pub struct Block {
     pub shape: BlockShape,
 }
 
-// Do we need 'subrenderers' for decisions
-// and similar nested constructions?
 pub trait Renderer {
     type BlockId: Eq + Clone;
     fn add_arrow(&mut self, arrow: Arrow<Self::BlockId>);
@@ -220,7 +218,7 @@ fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) {
             }
         }
         NodeType::Jump { target, direction } => todo!(),
-        NodeType::PreconditionLoop { body, exit } => todo!(),
+        NodeType::PreconditionLoop(cycle) => todo!(),
         NodeType::PostconditionLoop { body, exit } => todo!(),
     });
 }
@@ -235,7 +233,15 @@ fn add_node_with_cons<R: Renderer>(
     if let Err(e) = renderer.add_block(
         node.location().into(),
         Block {
-            text: node.text(),
+            text: format!(
+                "{} ({} | {} | {}) at ({}; {})",
+                node.text(),
+                node.left(),
+                node.depth(),
+                node.right(),
+                node.location().x,
+                node.location().y
+            ),
             shape,
         },
     ) {
@@ -243,54 +249,6 @@ fn add_node_with_cons<R: Renderer>(
     }
     if let Some(next) = next.clone() {
         render_impl(next, renderer);
-    }
-}
-
-#[non_exhaustive]
-pub struct SubtreeLayout<BlockId> {
-    pub first: BlockId,
-    pub last: BlockId,
-    pub next_location: Location<BlockId>,
-}
-
-/// Lays out proper subtree of given node, placing the node itself
-/// at `location`.
-/// Returns the last node in the subtree and location where the following
-/// node should be placed.
-#[rustfmt::skip]
-#[deprecated="subtree layout is handled by nodes themselves"]
-fn lay_subtree<R: Renderer>(
-    node: &Node,
-    renderer: &mut R,
-    location: Location<R::BlockId>,
-) -> SubtreeLayout<R::BlockId> {
-    let (shape, next_loc) = node.typ(|t| {
-        match t {
-            NodeType::Terminal(_) => (BlockShape::Terminal, RelativeLocation::below(1.0)),
-            NodeType::Io(_) => (BlockShape::Parallelogram, RelativeLocation::below(1.0)),
-            NodeType::Process(_) => (BlockShape::Rect, RelativeLocation::below(1.0)),
-            NodeType::Decision(decision) => todo!(),
-            NodeType::Jump { target, direction } => todo!(),
-            NodeType::PreconditionLoop { body, exit } => todo!(),
-            NodeType::PostconditionLoop { body, exit } => todo!(),
-        }
-    }); // For some reason (probably a bug) rustfmt doesn't insert closing brace here
-    let node = renderer
-        .add_block(
-            location,
-            Block {
-                text: node.text(),
-                shape,
-            },
-        )
-        .expect("renderer failed");
-    SubtreeLayout {
-        first: node.clone(),
-        last: node.clone(),
-        next_location: Location::Relative {
-            node,
-            loc: next_loc,
-        }
     }
 }
 

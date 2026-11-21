@@ -81,7 +81,7 @@ impl LaTeXLocation {
         };
         write!(
             w,
-            "at ({x}{}, {y}{})",
+            "at ({x}{}, -{y}{})",
             LaTeXLocation::unit_to_tex(NodeDistanceX),
             LaTeXLocation::unit_to_tex(NodeDistanceY)
         )

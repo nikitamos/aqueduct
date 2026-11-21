@@ -1,8 +1,10 @@
 use std::{
     cell::RefCell,
     fmt::Debug,
-    rc::{Rc, Weak}
+    rc::{Rc, Weak},
 };
+
+use crate::rendering::LengthUnit::NodeDistanceX;
 
 pub type NodeId = i32;
 type MaybeNode = Option<Rc<Node>>;
@@ -54,6 +56,25 @@ impl DecisionNode {
     }
 }
 
+#[derive(Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum LoopStyle {
+    #[default]
+    ChamferedRect,
+}
+
+#[derive(Debug, Default)]
+pub struct LoopNode {
+    pub(crate) body: MaybeNode,
+    pub(crate) exit: MaybeNode,
+    pub(crate) style: LoopStyle,
+}
+
+impl LoopNode {
+    pub fn end_node_location(&self, start_location: GridLocation) -> GridLocation {
+        start_location.below(self.body.as_deref().map_or_default(Node::depth) + 1)
+    }
+}
+
 #[derive(Debug)]
 pub struct JumpNode {
     target: WeakNode,
@@ -70,10 +91,7 @@ pub enum NodeType {
         target: WeakNode,
         direction: JumpDirection,
     },
-    PreconditionLoop {
-        body: MaybeNode,
-        exit: MaybeNode,
-    },
+    PreconditionLoop(LoopNode),
     PostconditionLoop {
         body: MaybeNode,
         exit: MaybeNode,
@@ -88,9 +106,8 @@ impl NodeType {
             NodeType::Terminal(node) | NodeType::Io(node) | NodeType::Process(node) => Some(node),
             NodeType::Decision(DecisionNode { next, .. }) => Some(next),
             NodeType::Jump { .. } => None,
-            NodeType::PreconditionLoop { exit, .. } | NodeType::PostconditionLoop { exit, .. } => {
-                Some(exit)
-            }
+            NodeType::PreconditionLoop(LoopNode { exit, .. })
+            | NodeType::PostconditionLoop { exit, .. } => Some(exit),
         }
     }
     fn next(&self) -> MaybeNode {
@@ -98,9 +115,8 @@ impl NodeType {
             NodeType::Terminal(node) | NodeType::Io(node) | NodeType::Process(node) => node.clone(),
             NodeType::Decision(DecisionNode { next, .. }) => next.clone(),
             NodeType::Jump { .. } => None,
-            NodeType::PreconditionLoop { exit, .. } | NodeType::PostconditionLoop { exit, .. } => {
-                exit.clone()
-            }
+            NodeType::PreconditionLoop(LoopNode { exit, .. })
+            | NodeType::PostconditionLoop { exit, .. } => exit.clone(),
         }
     }
     /// # Summary
@@ -147,6 +163,9 @@ impl GridLocation {
     pub fn below(self, below: i32) -> GridLocation {
         with!(self: y = self.y + below)
     }
+    pub fn right(self, right: i32) -> GridLocation {
+        with!(self: x = self.x + right)
+    }
 }
 
 #[derive(Debug)]
@@ -159,6 +178,14 @@ pub struct NodeInner {
     typ: NodeType,
     parent: WeakNode,
     next: MaybeNode,
+}
+
+impl NodeInner {
+    pub fn set_dimensions(&mut self, TreeDimensions(l, r, d): TreeDimensions) {
+        self.left = l;
+        self.right = r;
+        self.depth = d;
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, Hash, PartialEq, Eq, PartialOrd, Ord)]
@@ -290,18 +317,19 @@ impl Node {
     }
 
     pub fn build_graph(&self, location: GridLocation) {
-        self.update_subtree_dimensions(0);
+        self.update_subtree_dimensions();
         self.place_at(location);
     }
 
-    pub fn place_at(&self, location: GridLocation) -> TreeDimensions {
+    pub(crate) fn place_at(&self, location: GridLocation) {
         let mut inner = self.inner_mut();
         inner.location = location;
-        match &inner.typ {
+        let location = match &inner.typ {
             NodeType::Terminal(next) | NodeType::Io(next) | NodeType::Process(next) => {
                 if let Some(next) = next {
                     next.place_at(location.below(1));
                 }
+                location
             }
             NodeType::Decision(d) => {
                 let left_shift = d.l.as_deref().map_or_default(Node::right);
@@ -313,32 +341,39 @@ impl Node {
                     r.place_at(location.below_right(1, right_shift));
                 }
                 if let Some(ref next) = d.next {
-                    next.place_at(location.below(d.subtree_height()));
+                    next.place_at(location.below(d.subtree_height() + 1));
+                }
+                location
+            }
+            NodeType::Jump { target, direction } => todo!(),
+            NodeType::PreconditionLoop(cycle) => {
+                if LoopStyle::ChamferedRect == cycle.style {
+                    let shift = inner.left + 1;
+                    if let Some(ref exit) = cycle.exit {
+                        exit.place_at(location.below_right(1, shift));
+                    }
+                    location.right(shift)
+                } else {
+                    unreachable!()
                 }
             }
-            NodeType::Jump { target, direction } => todo!(),
-            NodeType::PreconditionLoop { body, exit } => todo!(),
             NodeType::PostconditionLoop { body, exit } => todo!(),
-        }
-        inner.lrd()
+        };
     }
 
-    /// First pass of the graph build: determines the dimensions of
-    /// each
-    pub fn update_subtree_dimensions(&self, depth: i32) -> TreeDimensions {
+    pub fn update_subtree_dimensions(&self) -> TreeDimensions {
         let mut inner = self.inner_mut();
-        match &inner.typ {
+        let dimensions = match &inner.typ {
             NodeType::Terminal(next) | NodeType::Io(next) | NodeType::Process(next) => {
-                Self::update_maybe_dimensions(next, &inner, depth);
+                Self::update_maybe_dimensions(next, &inner)
             }
-            NodeType::Decision(d) => {
-                Self::update_decision_dimensions(d, &inner, depth);
-            }
+            NodeType::Decision(d) => Self::update_decision_dimensions(d, &inner),
             NodeType::Jump { target, direction } => todo!(),
-            NodeType::PreconditionLoop { body, exit } => todo!(),
+            NodeType::PreconditionLoop(cycle) => Self::update_loop_dimension(cycle),
             NodeType::PostconditionLoop { body, exit } => todo!(),
-        }
-        inner.lrd()
+        };
+        inner.set_dimensions(dimensions);
+        dimensions
     }
     pub fn typ<T>(&self, map_typ: impl FnOnce(&NodeType) -> T) -> T {
         map_typ(&self.inner().typ)
@@ -353,32 +388,21 @@ impl Node {
         self.inner().text.clone()
     }
 
-    pub fn update_maybe_dimensions(
-        next: &MaybeNode,
-        inner: &NodeInner,
-        depth: i32,
-    ) -> TreeDimensions {
+    pub fn update_maybe_dimensions(next: &MaybeNode, inner: &NodeInner) -> TreeDimensions {
         if let Some(next) = next {
-            let mut dim = next.update_subtree_dimensions(depth + 1);
-            dim.2 = depth;
+            let mut dim = next.update_subtree_dimensions();
+            dim.2 = dim.depth() + 1;
             dim
         } else {
-            TreeDimensions(0, 0, depth)
+            TreeDimensions(0, 0, 1)
         }
     }
     pub fn update_decision_dimensions(
         decision: &DecisionNode,
         inner: &NodeInner,
-        depth: i32,
     ) -> TreeDimensions {
-        let left_dims = decision
-            .l
-            .as_deref()
-            .map(|x| x.update_subtree_dimensions(0));
-        let right_dims = decision
-            .r
-            .as_deref()
-            .map(|x| x.update_subtree_dimensions(0));
+        let left_dims = decision.l.as_deref().map(|x| x.update_subtree_dimensions());
+        let right_dims = decision.r.as_deref().map(|x| x.update_subtree_dimensions());
         // Reconcile node must be inserted.
         // Maximum of branch depths plus the decision node itself
         let proper_depth = i32::max(
@@ -392,9 +416,20 @@ impl Node {
         let next_dims = decision
             .next
             .as_deref()
-            .map_or(TreeDimensions(0, 0, 0), |x| {
-                Self::update_subtree_dimensions(x, depth + proper_depth)
+            .map_or(TreeDimensions(0, 0, 1), |x| {
+                Self::update_subtree_dimensions(x)
             });
         TreeDimensions(left, right, proper_depth).stack(next_dims)
+    }
+    fn update_loop_dimension(cycle: &LoopNode) -> TreeDimensions {
+        match cycle.style {
+            LoopStyle::ChamferedRect => {
+                let body_dimension = cycle
+                    .body
+                    .as_deref()
+                    .map_or_default(|x| x.update_subtree_dimensions());
+                TreeDimensions(0, 1 + body_dimension.width(), body_dimension.depth() + 1)
+            }
+        }
     }
 }
