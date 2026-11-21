@@ -101,14 +101,28 @@ pub struct NodeInner {
     next: MaybeNode,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct TreeDimensions(pub i32, pub i32, pub i32);
+impl TreeDimensions {
+    pub fn left(self) -> i32 {
+        self.0
+    }
+    pub fn right(self) -> i32 {
+        self.1
+    }
+    pub fn depth(self) -> i32 {
+        self.2
+    }
+}
+
 impl NodeInner {
     fn remove_subtree(&mut self) {
         if let Some(child) = self.typ.next_mut() {
             *child = None;
         }
     }
-    fn lrd(&self) -> (i32, i32, i32) {
-        (self.left, self.right, self.depth)
+    fn lrd(&self) -> TreeDimensions {
+        TreeDimensions(self.left, self.right, self.depth)
     }
 }
 
@@ -161,7 +175,7 @@ impl Node {
     }
     /// Returns the tuple of (left, right, depth)
     /// If `this` is `None`, returns default values `(0, 0, 1)`
-    pub fn lrd(&self) -> (i32, i32, i32) {
+    pub fn lrd(&self) -> TreeDimensions {
         self.inner().lrd()
     }
 
@@ -186,12 +200,12 @@ impl Node {
         };
         // parent.
     }
-    pub fn update_subtree_dimensions(&self, depth: i32) -> (i32, i32, i32) {
+    pub fn update_subtree_dimensions(&self, depth: i32) -> TreeDimensions {
         let mut inner = self.inner_mut();
         match &inner.typ {
             NodeType::Terminal(next) | NodeType::Io(next) | NodeType::Process(next) => {
                 if let Some(next) = next {
-                    let (l, r, _) = next.update_subtree_dimensions(depth + 1);
+                    let TreeDimensions(l, r, _) = next.update_subtree_dimensions(depth + 1);
                     inner.left = l;
                     inner.right = r;
                 } else {
@@ -200,7 +214,39 @@ impl Node {
                 }
                 inner.depth = depth;
             }
-            NodeType::Decision { l, r, next } => todo!(),
+            NodeType::Decision { l, r, next } => {
+                let left_dims = l.as_deref().map(|x| x.update_subtree_dimensions(0));
+                let right_dims = r.as_deref().map(|x| x.update_subtree_dimensions(0));
+                // Reconcile node must be inserted.
+                // Maximum of branch depths plus the decision node itself
+                let proper_depth = left_dims
+                    .map_or(0, TreeDimensions::depth)
+                    .max(right_dims.map_or(0, TreeDimensions::depth))
+                    + 1;
+                // If right branch is present, or the left one takes space on the right,
+                // the left branch should be shifted to the left.
+                let left_shift = {
+                    let shift_of_right = if r.is_some() { 1 } else { 0 };
+                    shift_of_right + left_dims.map(TreeDimensions::right).unwrap_or_default()
+                };
+                // If right branch takes space on the left, it
+                // should be shifted to the right.
+                let right_shift = {
+                    let left_space = right_dims.map(TreeDimensions::left).unwrap_or_default();
+                    if left_space > 0 {
+                        1
+                    } else {
+                        0
+                    }
+                };
+
+                let proper_left = todo!();
+                let proper_right = todo!();
+                let next_dims = next.as_deref().map_or(TreeDimensions(0, 0, 0), |x| {
+                    Self::update_subtree_dimensions(x, depth + proper_depth)
+                });
+                // let next_dims =
+            }
             NodeType::Jump { target, direction } => todo!(),
             NodeType::PreconditionLoop { body, exit } => todo!(),
             NodeType::PostconditionLoop { body, exit } => todo!(),

@@ -94,9 +94,20 @@ impl RelativeLocation {
 
 #[derive(Debug)]
 pub enum Location<Id = ()> {
-    Relative { node: Id, loc: RelativeLocation },
-    RelativeGrid { node: Id, dx: i32, dy: i32 },
-    Grid { x: f32, y: f32 },
+    Relative {
+        node: Id,
+        loc: RelativeLocation,
+    },
+    #[deprecated]
+    RelativeGrid {
+        node: Id,
+        dx: i32,
+        dy: i32,
+    },
+    Grid {
+        x: f32,
+        y: f32,
+    },
 }
 
 pub enum ArrowTip {
@@ -145,6 +156,8 @@ pub struct Block {
     pub shape: BlockShape,
 }
 
+// Do we need 'subrenderers' for decisions
+// and similar nested constructions?
 pub trait Renderer {
     type BlockId: Eq + Clone;
     fn add_arrow(&mut self, arrow: Arrow<Self::BlockId>);
@@ -153,8 +166,19 @@ pub trait Renderer {
         location: Location<Self::BlockId>,
         block: Block,
     ) -> std::io::Result<Self::BlockId>;
+    fn create_scope<'s>(
+        &'s self,
+        exit: Self::BlockId,
+        origin: Location<Self::BlockId>,
+        parent: Self::BlockId,
+        entrance_shape: ArrowShape,
+        entrance_tip: ArrowTip,
+    ) -> impl Scope + 's;
+    fn create_scope_exit(&self) -> Self::BlockId;
     // fn add_reconcile_node(&mut self, location: Location<Self::BlockId>);
 }
+
+pub trait Scope: Renderer {}
 
 /// Same as [`Renderer`], but also supports
 /// removal

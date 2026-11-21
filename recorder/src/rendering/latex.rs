@@ -1,9 +1,10 @@
 use std::fmt::Display;
 use std::io::Write;
 
+use crate::nodes::TreeDimensions;
 use crate::rendering::LengthUnit::{NodeDistanceX, NodeDistanceY};
 use crate::rendering::{
-    Arrow, Block, LengthSpec, LengthUnit, Location, RelativeLocation, Renderer,
+    Arrow, Block, LengthSpec, LengthUnit, Location, RelativeLocation, Renderer, Scope,
 };
 
 trait BlockLatexExt {
@@ -122,6 +123,68 @@ pub struct LaTeXRenderer<W: Write> {
     out_stream: W,
 }
 
+pub struct LaTeXScope {
+    last_id: u32,
+    blocks: Vec<Block>,
+    arrows: Vec<Arrow<<Self as Renderer>::BlockId>>,
+    origin: LaTeXLocation,
+}
+
+impl LaTeXScope {
+    fn new(last_id: u32, origin: LaTeXLocation) -> Self {
+        LaTeXScope {
+            last_id,
+            blocks: vec![],
+            arrows: vec![],
+            origin,
+        }
+    }
+    /// Converts location that is relative to the scope origin
+    /// to absolute one.
+    fn convert_location(&self, LaTeXLocation(loc): LaTeXLocation) -> LaTeXLocation {
+        match (&self.origin.0, loc) {
+            (Location::Relative { node, loc }, Location::Relative { node: n2, loc: l2 }) => todo!(),
+            (Location::Relative { node, loc }, Location::Grid { x, y }) => todo!(),
+            (Location::Grid { x, y }, Location::Relative { node, loc }) => todo!(),
+            (Location::Grid { x, y }, Location::Grid { .. }) => todo!(),
+            _ => unreachable!(),
+        }
+    }
+}
+
+impl Renderer for LaTeXScope {
+    type BlockId = u32;
+
+    fn add_arrow(&mut self, arrow: Arrow<Self::BlockId>) {
+        todo!()
+    }
+
+    fn add_block(
+        &mut self,
+        location: Location<Self::BlockId>,
+        block: Block,
+    ) -> std::io::Result<Self::BlockId> {
+        todo!()
+    }
+
+    fn create_scope<'s>(
+        &'s self,
+        exit: Self::BlockId,
+        origin: Location<Self::BlockId>,
+        parent: Self::BlockId,
+        entrance_shape: super::ArrowShape,
+        entrance_tip: super::ArrowTip,
+    ) -> impl Scope + 's {
+        Self::new(exit, origin.into())
+    }
+
+    fn create_scope_exit(&self) -> Self::BlockId {
+        todo!()
+    }
+}
+
+impl Scope for LaTeXScope {}
+
 impl<W: Write> Drop for LaTeXRenderer<W> {
     fn drop(&mut self) {
         let _ = writeln!(self.out_stream, "{EPILOGUE}");
@@ -152,10 +215,29 @@ impl<W: Write> Renderer for LaTeXRenderer<W> {
                 LaTeXLocation::write_grid(grid, &mut self.out_stream)?;
                 self.open_options(&block)?;
             }
-            Location::RelativeGrid { node: _, dx: _, dy: _ } => unreachable!(),
+            Location::RelativeGrid {
+                node: _,
+                dx: _,
+                dy: _,
+            } => unreachable!(),
         };
         self.close_options_and_finalize(block)?;
         Ok(id)
+    }
+
+    fn create_scope(
+        &self,
+        exit: Self::BlockId,
+        origin: Location<Self::BlockId>,
+        parent: Self::BlockId,
+        entrance_shape: super::ArrowShape,
+        entrance_tip: super::ArrowTip,
+    ) -> LaTeXScope {
+        todo!()
+    }
+
+    fn create_scope_exit(&self) -> Self::BlockId {
+        todo!()
     }
 }
 
@@ -180,3 +262,5 @@ impl<W: Write> LaTeXRenderer<W> {
         self.last_id
     }
 }
+
+mod render_impl {}
