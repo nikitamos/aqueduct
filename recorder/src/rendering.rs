@@ -23,7 +23,7 @@ use std::{fmt::Debug, ops::Mul, rc::Rc};
 
 pub use LengthUnit::*;
 
-use crate::nodes::{Node, NodeType};
+use crate::nodes::{GridLocation, Node, NodeType};
 
 impl Mul<LengthUnit> for f32 {
     type Output = LengthSpec;
@@ -110,6 +110,15 @@ pub enum Location<Id = ()> {
     },
 }
 
+impl<Id> From<GridLocation> for Location<Id> {
+    fn from(GridLocation { x, y }: GridLocation) -> Self {
+        Self::Grid {
+            x: x as f32,
+            y: y as f32,
+        }
+    }
+}
+
 pub enum ArrowTip {
     Line,
     Arrow,
@@ -185,25 +194,56 @@ pub trait Scope: Renderer {}
 pub trait DynamicRenderer: Renderer {}
 
 pub fn render(renderer: &mut impl Renderer, root: Rc<Node>) {
-    render_impl(root, renderer, Location::Grid { x: 0.0, y: 0.0 });
+    root.build_graph(GridLocation::default());
+    render_impl(root, renderer);
 }
 
-fn render_impl<R: Renderer>(
-    node: Rc<Node>,
+// TODO: determine whether Rc<Node> can be replaced with &Node
+fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) {
+    node.typ(|t| match t {
+        NodeType::Terminal(next) => {
+            add_node_with_cons(&node, renderer, next, BlockShape::Terminal);
+        }
+        NodeType::Io(next) => {
+            add_node_with_cons(&node, renderer, next, BlockShape::Parallelogram);
+        }
+        NodeType::Process(next) => {
+            add_node_with_cons(&node, renderer, next, BlockShape::Rect);
+        }
+        NodeType::Decision(crate::nodes::DecisionNode { l, r, next }) => {
+            add_node_with_cons(&node, renderer, next, BlockShape::Diamond);
+            if let Some(l) = l.clone() {
+                render_impl(l, renderer);
+            }
+            if let Some(r) = r.clone() {
+                render_impl(r, renderer);
+            }
+        }
+        NodeType::Jump { target, direction } => todo!(),
+        NodeType::PreconditionLoop { body, exit } => todo!(),
+        NodeType::PostconditionLoop { body, exit } => todo!(),
+    });
+}
+
+#[inline(always)]
+fn add_node_with_cons<R: Renderer>(
+    node: &Node,
     renderer: &mut R,
-    location: Location<R::BlockId>,
-) -> R::BlockId {
-    let subtree = lay_subtree(&node, renderer, location);
-    if let Some(next) = node.next() {
-        let next_node = render_impl(next, renderer, subtree.next_location);
-        renderer.add_arrow(Arrow {
-            tip: ArrowTip::Line,
-            shape: ArrowShape::Straight,
-            origin: subtree.last,
-            destination: next_node.clone(),
-        });
+    next: &Option<Rc<Node>>,
+    shape: BlockShape,
+) {
+    if let Err(e) = renderer.add_block(
+        node.location().into(),
+        Block {
+            text: node.text(),
+            shape,
+        },
+    ) {
+        eprintln!("failed to render block: {e}");
     }
-    subtree.first
+    if let Some(next) = next.clone() {
+        render_impl(next, renderer);
+    }
 }
 
 #[non_exhaustive]
@@ -218,6 +258,7 @@ pub struct SubtreeLayout<BlockId> {
 /// Returns the last node in the subtree and location where the following
 /// node should be placed.
 #[rustfmt::skip]
+#[deprecated="subtree layout is handled by nodes themselves"]
 fn lay_subtree<R: Renderer>(
     node: &Node,
     renderer: &mut R,
@@ -228,7 +269,7 @@ fn lay_subtree<R: Renderer>(
             NodeType::Terminal(_) => (BlockShape::Terminal, RelativeLocation::below(1.0)),
             NodeType::Io(_) => (BlockShape::Parallelogram, RelativeLocation::below(1.0)),
             NodeType::Process(_) => (BlockShape::Rect, RelativeLocation::below(1.0)),
-            NodeType::Decision { l, r, next } => todo!(),
+            NodeType::Decision(decision) => todo!(),
             NodeType::Jump { target, direction } => todo!(),
             NodeType::PreconditionLoop { body, exit } => todo!(),
             NodeType::PostconditionLoop { body, exit } => todo!(),
