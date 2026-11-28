@@ -5,7 +5,6 @@ use std::{
     sync::atomic::{AtomicU64, Ordering::Relaxed},
 };
 
-
 type MaybeNode = Option<Rc<Node>>;
 type WeakNode = Option<Weak<Node>>;
 
@@ -177,6 +176,7 @@ pub struct NodeInner {
     typ: NodeType,
     parent: WeakNode,
     next: MaybeNode,
+    die: bool,
 }
 
 impl NodeInner {
@@ -258,6 +258,7 @@ impl Node {
                 location: GridLocation::default(),
                 parent: None,
                 next: None,
+                die: false,
             }),
             id: Self::next_id(),
         })
@@ -270,6 +271,10 @@ impl Node {
     }
     fn inner_mut(&self) -> std::cell::RefMut<'_, NodeInner> {
         self.inner.borrow_mut()
+    }
+
+    pub fn die(&self) -> bool {
+        self.inner().die
     }
 
     pub fn left(&self) -> i32 {
@@ -355,7 +360,10 @@ impl Node {
                 }
                 location
             }
-            NodeType::Jump { target: _, direction: _ } => todo!(),
+            NodeType::Jump {
+                target: _,
+                direction: _,
+            } => todo!(),
             NodeType::PreconditionLoop(cycle) => {
                 if LoopStyle::ChamferedRect == cycle.style {
                     let shift = inner.left + 1;
@@ -378,7 +386,10 @@ impl Node {
                 Self::update_maybe_dimensions(next, &inner)
             }
             NodeType::Decision(d) => Self::update_decision_dimensions(d, &inner),
-            NodeType::Jump { target: _, direction: _ } => todo!(),
+            NodeType::Jump {
+                target: _,
+                direction: _,
+            } => todo!(),
             NodeType::PreconditionLoop(cycle) => Self::update_loop_dimension(cycle),
             NodeType::PostconditionLoop { body: _, exit: _ } => todo!(),
         };
@@ -407,6 +418,37 @@ impl Node {
             TreeDimensions(0, 0, 1)
         }
     }
+
+    /// Gets dangling nodes in the subtree,
+    /// i.e. all such nodes that do not have
+    /// continuation and are not terminal
+    pub fn dangling_nodes(self: Rc<Self>) -> Box<dyn Iterator<Item = Rc<Node>>> {
+        Rc::clone(&self).typ(|ty| match ty {
+            NodeType::Terminal(Some(next))
+            | NodeType::Io(Some(next))
+            | NodeType::Process(Some(next))
+            | NodeType::Decision(DecisionNode {
+                next: Some(next), ..
+            }) => Rc::clone(next).dangling_nodes(),
+            NodeType::Decision(DecisionNode { l, r, next }) => {
+                Box::new(Box::new(std::iter::chain(
+                    l.clone().into_iter().flat_map(|x| x.dangling_nodes()),
+                    r.clone().into_iter().flat_map(|x| x.dangling_nodes()),
+                )))
+            }
+            NodeType::Jump { .. } => Box::new(std::iter::empty()),
+            NodeType::PreconditionLoop(loop_node) => todo!(),
+            NodeType::PostconditionLoop { body, exit } => todo!(),
+            NodeType::Terminal(None) | NodeType::Io(None) | NodeType::Process(None) => {
+                let res: Box<dyn Iterator<Item = _>> = match self.die() {
+                    true => Box::new(std::iter::empty()),
+                    false => Box::new(std::iter::once(self)),
+                };
+                res
+            }
+        })
+    }
+
     pub fn update_decision_dimensions(
         decision: &DecisionNode,
         _inner: &NodeInner,

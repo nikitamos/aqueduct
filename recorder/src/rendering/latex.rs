@@ -117,7 +117,6 @@ impl<W: Write> Drop for LaTeXRenderer<W> {
 }
 
 impl<W: Write> Renderer for LaTeXRenderer<W> {
-
     fn add_arrow(&mut self, arrow: Arrow) -> Result<(), std::io::Error> {
         let origin = self.prepare_checkpoint(arrow.origin)?;
         let dest = self.prepare_checkpoint(arrow.destination)?;
@@ -138,9 +137,14 @@ impl<W: Write> Renderer for LaTeXRenderer<W> {
         location: super::location::Location<NodeId>,
         block: super::Block,
     ) -> std::io::Result<NodeId> {
-        let id = self.add_node(location, block)?;
+        let id = self.add_node(location, LaTeXNode::Block(block))?;
         Ok(id)
     }
+}
+
+enum LaTeXNode {
+    Block(Block),
+    Checkpoint,
 }
 
 impl<W: Write> LaTeXRenderer<W> {
@@ -155,18 +159,33 @@ impl<W: Write> LaTeXRenderer<W> {
     pub fn open(mut out_stream: W) -> Self {
         writeln!(out_stream, "{PROLOGUE}");
         Self {
-            last_id: 0,
+            last_id: u64::MAX,
             out_stream,
         }
     }
     fn new_id(&mut self) -> u64 {
-        self.last_id += 1;
+        self.last_id -= 1;
         self.last_id
     }
 
-    fn add_node(&mut self, location: Location<u64>, block: Block) -> Result<u64, std::io::Error> {
+    fn add_node(
+        &mut self,
+        location: Location<u64>,
+        block: LaTeXNode,
+    ) -> Result<u64, std::io::Error> {
         let location = LaTeXLocation::from(location);
-        let id = self.new_id();
+        let block = match block {
+            LaTeXNode::Block(b) => b,
+            LaTeXNode::Checkpoint => {
+                let id = self.new_id();
+                Block {
+                    text: String::new(),
+                    shape: super::BlockShape::Invisible,
+                    id,
+                }
+            }
+        };
+        let id = block.id;
         write!(self.out_stream, r"\node (n{id}) ")?;
         match location.0 {
             relative @ location::Location::Relative { .. } => {
@@ -187,18 +206,12 @@ impl<W: Write> LaTeXRenderer<W> {
         Ok(id)
     }
 
-    fn prepare_checkpoint(
-        &mut self,
-        checkpoint: ArrowCheckpoint,
-    ) -> Result<u64, std::io::Error> {
+    fn prepare_checkpoint(&mut self, checkpoint: ArrowCheckpoint) -> Result<u64, std::io::Error> {
         match checkpoint {
             ArrowCheckpoint::Block(blk) => Ok(blk),
             ArrowCheckpoint::Location(loc) => self.add_node(
                 loc,
-                Block {
-                    text: String::new(),
-                    shape: super::BlockShape::Invisible,
-                },
+                LaTeXNode::Checkpoint,
             ),
         }
     }

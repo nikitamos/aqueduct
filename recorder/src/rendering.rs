@@ -24,7 +24,11 @@ use std::{fmt::Debug, ops::Mul, rc::Rc};
 pub use LengthUnit::*;
 
 use crate::{
-    nodes::{GridLocation, Node, NodeId, NodeType}, rendering::{arrow::Arrow, location::RelativeLocation},
+    nodes::{GridLocation, Node, NodeId, NodeType},
+    rendering::{
+        arrow::{Arrow, ArrowCheckpoint},
+        location::RelativeLocation,
+    },
 };
 
 impl Mul<LengthUnit> for f32 {
@@ -41,6 +45,15 @@ impl Mul<LengthUnit> for f32 {
 pub struct LengthSpec {
     pub measure: f32,
     pub unit: LengthUnit,
+}
+
+impl LengthUnit {
+    pub fn x(self, measure: f32) -> LengthSpec {
+        LengthSpec {
+            measure,
+            unit: self,
+        }
+    }
 }
 
 impl Debug for LengthSpec {
@@ -75,6 +88,7 @@ pub enum BlockShape {
 pub struct Block {
     pub text: String,
     pub shape: BlockShape,
+    pub id: NodeId
 }
 
 pub trait Renderer {
@@ -103,7 +117,7 @@ struct BranchEnds {
 
 pub struct BranchInfo {
     left_displacement: RelativeLocation,
-    right_displacement: RelativeLocation
+    right_displacement: RelativeLocation,
 }
 
 impl BranchEnds {
@@ -154,6 +168,10 @@ fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) -> Option<NodeId> 
             let left_id = l.clone().and_then(|l| render_impl(l, renderer));
             let right_id = r.clone().and_then(|r| render_impl(r, renderer));
 
+            if let Some(next) = next.clone() {
+                draw_decision_reconcile_arrows(l.clone(), r.clone(), next, renderer);
+            }
+
             res.map(|RenderedNodePair { self_id, next_id }| {
                 render_arrows(
                     renderer,
@@ -174,6 +192,55 @@ fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) -> Option<NodeId> 
         NodeType::PreconditionLoop(_cycle) => todo!(),
         NodeType::PostconditionLoop { body: _, exit: _ } => todo!(),
     })
+}
+
+#[inline(always)]
+fn draw_decision_reconcile_arrows(
+    l: Option<Rc<Node>>,
+    r: Option<Rc<Node>>,
+    next: Rc<Node>,
+    renderer: &mut impl Renderer,
+) {
+    let mut dangling_left: Vec<_> = l.map(Node::dangling_nodes).into_iter().flatten().collect();
+    let mut dangling_right: Vec<_> = r.map(Node::dangling_nodes).into_iter().flatten().collect();
+    // TODO: min and max, don't sort
+    dangling_left.sort_unstable_by_key(|n| n.location().x);
+    dangling_right.sort_unstable_by_key(|n| n.location().x);
+    let leftmost = dangling_left.first().or_else(|| dangling_right.last());
+    let rightmost = dangling_left.last().or_else(|| dangling_right.last());
+
+    let (Some(leftmost), Some(rightmost)) = (leftmost, rightmost) else {
+        return;
+    };
+    // create aux point
+    let checkpoint = ArrowCheckpoint::Location(location::Location::Relative {
+        node: next.id(),
+        loc: RelativeLocation {
+            shift_x: LengthSpec::ZERO,
+            shift_y: LengthUnit::ArrowOffset.x(1.0),
+        },
+    });
+    for n in &dangling_left {
+        renderer.add_arrow(Arrow {
+            tip: arrow::ArrowTip::Line,
+            shape: arrow::ArrowShape::VerticalHorizontal,
+            origin: ArrowCheckpoint::Block(n.id()),
+            destination: checkpoint.clone(),
+        });
+    }
+    for n in &dangling_right {
+        renderer.add_arrow(Arrow {
+            tip: arrow::ArrowTip::Line,
+            shape: arrow::ArrowShape::VerticalHorizontal,
+            origin: ArrowCheckpoint::Block(n.id()),
+            destination: checkpoint.clone(),
+        });
+    }
+    // if leftmost.location().x == rightmost.location().x {
+    //     // draw one arrow
+    // } else {
+    //     // draw horizontal line
+    // }
 }
 
 /// Represent a pair of rendered node and its continuation
@@ -225,6 +292,7 @@ fn add_node_with_cons<R: Renderer>(
                 node.location().y
             ),
             shape,
+            id: node.id()
         },
     );
     if let Err(ref e) = block_id {
