@@ -1,5 +1,6 @@
 use std::io::Write;
 
+use crate::nodes::NodeId;
 use crate::rendering::LengthUnit::{NodeDistanceX, NodeDistanceY};
 use crate::rendering::arrow::{Arrow, ArrowCheckpoint, ArrowShape, ArrowTip};
 use crate::rendering::{
@@ -30,9 +31,9 @@ static PROLOGUE: &str = include_str!("tex_prologue.tex.in");
 static EPILOGUE: &str = include_str!("tex_epilogue.tex.in");
 
 // INVARIANT: self.0 is NOT Location::RelativeGrid
-pub struct LaTeXLocation(location::Location<u32>);
-impl From<location::Location<u32>> for LaTeXLocation {
-    fn from(value: location::Location<u32>) -> Self {
+pub struct LaTeXLocation(location::Location<u64>);
+impl From<location::Location<u64>> for LaTeXLocation {
+    fn from(value: location::Location<u64>) -> Self {
         if let location::Location::RelativeGrid { node, dx, dy } = value {
             Self(location::Location::Relative {
                 node,
@@ -60,7 +61,7 @@ impl LaTeXLocation {
     fn display_length(length: LengthSpec, f: &mut impl Write) -> std::io::Result<()> {
         write!(f, "{}{}", length.measure, Self::unit_to_tex(length.unit))
     }
-    pub fn write_relative(relative: Location<u32>, f: &mut impl Write) -> std::io::Result<()> {
+    pub fn write_relative(relative: Location<u64>, f: &mut impl Write) -> std::io::Result<()> {
         let Location::Relative { node: id, loc } = relative else {
             panic!("")
         };
@@ -76,7 +77,7 @@ impl LaTeXLocation {
         }
         Ok(())
     }
-    pub fn write_grid(grid: Location<u32>, w: &mut impl Write) -> std::io::Result<()> {
+    pub fn write_grid(grid: Location<u64>, w: &mut impl Write) -> std::io::Result<()> {
         let location::Location::Grid { x, y } = grid else {
             panic!()
         };
@@ -105,7 +106,7 @@ fn shape_repr(shape: ArrowShape) -> &'static str {
 }
 
 pub struct LaTeXRenderer<W: Write> {
-    last_id: u32,
+    last_id: u64,
     out_stream: W,
 }
 
@@ -116,9 +117,8 @@ impl<W: Write> Drop for LaTeXRenderer<W> {
 }
 
 impl<W: Write> Renderer for LaTeXRenderer<W> {
-    type BlockId = u32;
 
-    fn add_arrow(&mut self, arrow: Arrow<Self::BlockId>) -> Result<(), std::io::Error> {
+    fn add_arrow(&mut self, arrow: Arrow) -> Result<(), std::io::Error> {
         let origin = self.prepare_checkpoint(arrow.origin)?;
         let dest = self.prepare_checkpoint(arrow.destination)?;
 
@@ -135,9 +135,9 @@ impl<W: Write> Renderer for LaTeXRenderer<W> {
 
     fn add_block(
         &mut self,
-        location: super::location::Location<Self::BlockId>,
+        location: super::location::Location<NodeId>,
         block: super::Block,
-    ) -> std::io::Result<Self::BlockId> {
+    ) -> std::io::Result<NodeId> {
         let id = self.add_node(location, block)?;
         Ok(id)
     }
@@ -159,12 +159,12 @@ impl<W: Write> LaTeXRenderer<W> {
             out_stream,
         }
     }
-    fn new_id(&mut self) -> u32 {
+    fn new_id(&mut self) -> u64 {
         self.last_id += 1;
         self.last_id
     }
 
-    fn add_node(&mut self, location: Location<u32>, block: Block) -> Result<u32, std::io::Error> {
+    fn add_node(&mut self, location: Location<u64>, block: Block) -> Result<u64, std::io::Error> {
         let location = LaTeXLocation::from(location);
         let id = self.new_id();
         write!(self.out_stream, r"\node (n{id}) ")?;
@@ -189,8 +189,8 @@ impl<W: Write> LaTeXRenderer<W> {
 
     fn prepare_checkpoint(
         &mut self,
-        checkpoint: ArrowCheckpoint<u32>,
-    ) -> Result<u32, std::io::Error> {
+        checkpoint: ArrowCheckpoint,
+    ) -> Result<u64, std::io::Error> {
         match checkpoint {
             ArrowCheckpoint::Block(blk) => Ok(blk),
             ArrowCheckpoint::Location(loc) => self.add_node(

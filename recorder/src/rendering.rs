@@ -24,7 +24,7 @@ use std::{fmt::Debug, ops::Mul, rc::Rc};
 pub use LengthUnit::*;
 
 use crate::{
-    nodes::{GridLocation, Node, NodeType}, rendering::{arrow::Arrow, location::RelativeLocation},
+    nodes::{GridLocation, Node, NodeId, NodeType}, rendering::{arrow::Arrow, location::RelativeLocation},
 };
 
 impl Mul<LengthUnit> for f32 {
@@ -78,13 +78,12 @@ pub struct Block {
 }
 
 pub trait Renderer {
-    type BlockId: Eq + Clone;
-    fn add_arrow(&mut self, arrow: arrow::Arrow<Self::BlockId>) -> std::io::Result<()>;
+    fn add_arrow(&mut self, arrow: arrow::Arrow) -> std::io::Result<()>;
     fn add_block(
         &mut self,
-        location: location::Location<Self::BlockId>,
+        location: location::Location<NodeId>,
         block: Block,
-    ) -> std::io::Result<Self::BlockId>;
+    ) -> std::io::Result<NodeId>;
 }
 
 /// Same as [`Renderer`], but also supports
@@ -97,9 +96,9 @@ pub fn render(renderer: &mut impl Renderer, root: Rc<Node>) {
 }
 
 #[derive(Debug)]
-struct BranchEnds<Id> {
-    first: Id,
-    last: Id,
+struct BranchEnds {
+    first: NodeId,
+    last: NodeId,
 }
 
 pub struct BranchInfo {
@@ -107,36 +106,36 @@ pub struct BranchInfo {
     right_displacement: RelativeLocation
 }
 
-impl<Id: Clone> BranchEnds<Id> {
-    fn single(node: Id) -> Self {
+impl BranchEnds {
+    fn single(node: NodeId) -> Self {
         Self {
             first: node.clone(),
             last: node,
         }
     }
-    fn single_opt(node: Option<Id>) -> Option<Self> {
+    fn single_opt(node: Option<NodeId>) -> Option<Self> {
         node.map(Self::single)
     }
 }
 
 #[derive(Debug)]
-enum ArrowProfile<R: Renderer> {
+enum ArrowProfile {
     /// self, next
-    Sequence(R::BlockId, R::BlockId),
+    Sequence(NodeId, NodeId),
     /// self, left, right, next
     Branch(
-        R::BlockId,
-        Option<BranchEnds<R::BlockId>>,
-        Option<BranchEnds<R::BlockId>>,
-        Option<R::BlockId>,
+        NodeId,
+        Option<BranchEnds>,
+        Option<BranchEnds>,
+        Option<NodeId>,
     ),
 }
 
-impl<R: Renderer> ArrowProfile<R> {}
+impl ArrowProfile {}
 
 // TODO: determine whether Rc<Node> can be replaced with &Node
 /// Renders the node and whole its subtree. Returns the id of `node`
-fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) -> Option<R::BlockId> {
+fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) -> Option<NodeId> {
     node.typ(|t| match t {
         NodeType::Terminal(next) => {
             let res = add_node_with_cons(&node, renderer, next, BlockShape::Terminal);
@@ -179,12 +178,12 @@ fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) -> Option<R::Block
 
 /// Represent a pair of rendered node and its continuation
 #[derive(Debug, Clone)]
-struct RenderedNodePair<Id> {
-    self_id: Id,
-    next_id: Option<Id>,
+struct RenderedNodePair {
+    self_id: NodeId,
+    next_id: Option<NodeId>,
 }
-impl<Id> RenderedNodePair<Id> {
-    pub fn self_id(self) -> Id {
+impl RenderedNodePair {
+    pub fn self_id(self) -> NodeId {
         self.self_id
     }
 }
@@ -193,9 +192,9 @@ impl<Id> RenderedNodePair<Id> {
 /// if the latter is preesent, and returns id of `self`
 #[inline(always)]
 fn render_sequence_arrow<R: Renderer>(
-    node: Option<RenderedNodePair<R::BlockId>>,
+    node: Option<RenderedNodePair>,
     renderer: &mut R,
-) -> Option<R::BlockId> {
+) -> Option<NodeId> {
     node.map(|RenderedNodePair { self_id, next_id }| {
         if let Some(next) = next_id {
             render_arrows(renderer, ArrowProfile::Sequence(self_id.clone(), next));
@@ -212,7 +211,7 @@ fn add_node_with_cons<R: Renderer>(
     renderer: &mut R,
     next: &Option<Rc<Node>>,
     shape: BlockShape,
-) -> Option<RenderedNodePair<R::BlockId>> {
+) -> Option<RenderedNodePair> {
     let block_id = renderer.add_block(
         node.location().into(),
         Block {
@@ -240,7 +239,7 @@ fn add_node_with_cons<R: Renderer>(
         .map(|self_id| RenderedNodePair { self_id, next_id })
 }
 
-fn render_arrows<R: Renderer>(renderer: &mut R, profile: ArrowProfile<R>) {
+fn render_arrows<R: Renderer>(renderer: &mut R, profile: ArrowProfile) {
     let res = match profile {
         ArrowProfile::Sequence(prev, next) => renderer.add_arrow(Arrow {
             tip: arrow::ArrowTip::Line,
