@@ -123,7 +123,7 @@ pub struct BranchInfo {
 impl BranchEnds {
     fn single(node: NodeId) -> Self {
         Self {
-            first: node.clone(),
+            first: node,
             last: node,
         }
     }
@@ -176,7 +176,7 @@ fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) -> Option<NodeId> 
                 render_arrows(
                     renderer,
                     ArrowProfile::Branch(
-                        self_id.clone(),
+                        self_id,
                         left_id.map(BranchEnds::single),
                         right_id.map(BranchEnds::single),
                         next_id,
@@ -209,7 +209,7 @@ fn draw_decision_reconcile_arrows(
     let leftmost = dangling_left.first().or_else(|| dangling_right.last());
     let rightmost = dangling_left.last().or_else(|| dangling_right.last());
 
-    let (Some(leftmost), Some(rightmost)) = (leftmost, rightmost) else {
+    let (Some(_leftmost), Some(_rightmost)) = (leftmost, rightmost) else {
         return;
     };
     // create aux point
@@ -271,7 +271,7 @@ fn render_sequence_arrow<R: Renderer>(
 ) -> Option<NodeId> {
     node.map(|RenderedNodePair { self_id, next_id }| {
         if let Some(next) = next_id {
-            render_arrows(renderer, ArrowProfile::Sequence(self_id.clone(), next));
+            render_arrows(renderer, ArrowProfile::Sequence(self_id, next));
         }
         self_id
     })
@@ -324,12 +324,12 @@ fn render_arrows<R: Renderer>(renderer: &mut R, profile: ArrowProfile) {
         }),
         // Branch at the end of the flowchart
         ArrowProfile::Branch(_, None, None, None) => Ok(()),
-        ArrowProfile::Branch(root, l, r, Some(cons)) => {
+        ArrowProfile::Branch(root, l, r, Some(_cons)) => {
             if let Some(left) = l {
                 let _ = renderer.add_arrow(Arrow {
                     tip: arrow::ArrowTip::Arrow,
                     shape: arrow::ArrowShape::HorizontalVertical,
-                    origin: arrow::ArrowCheckpoint::Block(root.clone()),
+                    origin: arrow::ArrowCheckpoint::Block(root),
                     destination: arrow::ArrowCheckpoint::Block(left.first),
                 });
             }

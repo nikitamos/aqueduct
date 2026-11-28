@@ -101,14 +101,15 @@ impl LaTeXLocation {
 }
 
 fn append_port(f: &mut impl Write, port: location::Port) -> Result<(), std::io::Error> {
-    Ok(match port {
+    let _: () = match port {
         location::Port::Node => {}
         location::Port::Center => write!(f, ".center")?,
         location::Port::North => write!(f, ".north")?,
         location::Port::East => write!(f, ".east")?,
         location::Port::South => write!(f, ".south")?,
         location::Port::West => write!(f, ".west")?,
-    })
+    };
+    Ok(())
 }
 
 fn tip_repr(tip: ArrowTip) -> &'static str {

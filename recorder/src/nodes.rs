@@ -430,15 +430,15 @@ impl Node {
             | NodeType::Decision(DecisionNode {
                 next: Some(next), ..
             }) => Rc::clone(next).dangling_nodes(),
-            NodeType::Decision(DecisionNode { l, r, next }) => {
+            NodeType::Decision(DecisionNode { l, r, next: _ }) => {
                 Box::new(Box::new(std::iter::chain(
                     l.clone().into_iter().flat_map(|x| x.dangling_nodes()),
                     r.clone().into_iter().flat_map(|x| x.dangling_nodes()),
                 )))
             }
             NodeType::Jump { .. } => Box::new(std::iter::empty()),
-            NodeType::PreconditionLoop(loop_node) => todo!(),
-            NodeType::PostconditionLoop { body, exit } => todo!(),
+            NodeType::PreconditionLoop(_loop_node) => todo!(),
+            NodeType::PostconditionLoop { body: _, exit: _ } => todo!(),
             NodeType::Terminal(None) | NodeType::Io(None) | NodeType::Process(None) => {
                 let res: Box<dyn Iterator<Item = _>> = match self.die() {
                     true => Box::new(std::iter::empty()),
