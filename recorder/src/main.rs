@@ -4,7 +4,7 @@ use aqueduct::{
 };
 
 fn main() {
-    let f = flowchart!(
+    let _f = flowchart!(
         @ "Start"
         / "Input user name"
         = "Capitalize user name"

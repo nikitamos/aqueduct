@@ -19,12 +19,12 @@ impl Debug for LengthUnit {
     }
 }
 
-use std::{borrow::Cow, fmt::Debug, ops::Mul, rc::Rc};
+use std::{fmt::Debug, ops::Mul, rc::Rc};
 
 pub use LengthUnit::*;
 
 use crate::{
-    nodes::{GridLocation, Node, NodeId, NodeType},
+    nodes::{GridLocation, Node, NodeType},
     rendering::arrow::Arrow,
 };
 
@@ -138,9 +138,9 @@ fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) -> Option<R::Block
             }
             res.map(RenderedNodePair::self_id)
         }
-        NodeType::Jump { target, direction } => todo!(),
-        NodeType::PreconditionLoop(cycle) => todo!(),
-        NodeType::PostconditionLoop { body, exit } => todo!(),
+        NodeType::Jump { target: _, direction: _ } => todo!(),
+        NodeType::PreconditionLoop(_cycle) => todo!(),
+        NodeType::PostconditionLoop { body: _, exit: _ } => todo!(),
     })
 }
 

@@ -5,7 +5,6 @@ use std::{
     sync::atomic::{AtomicU64, Ordering::Relaxed},
 };
 
-use crate::rendering::LengthUnit::NodeDistanceX;
 
 type MaybeNode = Option<Rc<Node>>;
 type WeakNode = Option<Weak<Node>>;
@@ -311,13 +310,13 @@ impl Node {
 
     pub fn insert_before(self: Rc<Self>, parent: Rc<Node>) {
         parent.insert_after(Rc::clone(&self));
-        let mut inner = self.inner_mut();
+        let _inner = self.inner_mut();
         todo!()
     }
 
     pub fn remove(self: Rc<Self>) {
-        let mut inner = self.inner_mut();
-        let Some(parent) = inner.parent.as_ref().unwrap().upgrade() else {
+        let inner = self.inner_mut();
+        let Some(_parent) = inner.parent.as_ref().unwrap().upgrade() else {
             todo!()
         };
         // parent.
@@ -335,7 +334,7 @@ impl Node {
     pub(crate) fn place_at(&self, location: GridLocation) {
         let mut inner = self.inner_mut();
         inner.location = location;
-        let location = match &inner.typ {
+        let _location = match &inner.typ {
             NodeType::Terminal(next) | NodeType::Io(next) | NodeType::Process(next) => {
                 if let Some(next) = next {
                     next.place_at(location.below(1));
@@ -356,7 +355,7 @@ impl Node {
                 }
                 location
             }
-            NodeType::Jump { target, direction } => todo!(),
+            NodeType::Jump { target: _, direction: _ } => todo!(),
             NodeType::PreconditionLoop(cycle) => {
                 if LoopStyle::ChamferedRect == cycle.style {
                     let shift = inner.left + 1;
@@ -368,7 +367,7 @@ impl Node {
                     unreachable!()
                 }
             }
-            NodeType::PostconditionLoop { body, exit } => todo!(),
+            NodeType::PostconditionLoop { body: _, exit: _ } => todo!(),
         };
     }
 
@@ -379,9 +378,9 @@ impl Node {
                 Self::update_maybe_dimensions(next, &inner)
             }
             NodeType::Decision(d) => Self::update_decision_dimensions(d, &inner),
-            NodeType::Jump { target, direction } => todo!(),
+            NodeType::Jump { target: _, direction: _ } => todo!(),
             NodeType::PreconditionLoop(cycle) => Self::update_loop_dimension(cycle),
-            NodeType::PostconditionLoop { body, exit } => todo!(),
+            NodeType::PostconditionLoop { body: _, exit: _ } => todo!(),
         };
         inner.set_dimensions(dimensions);
         dimensions
@@ -390,7 +389,7 @@ impl Node {
         map_typ(&self.inner().typ)
     }
     pub fn parent(&self) -> Option<Rc<Node>> {
-        self.inner().parent.as_ref().map(Weak::upgrade).flatten()
+        self.inner().parent.as_ref().and_then(Weak::upgrade)
     }
     pub fn next(&self) -> Option<Rc<Node>> {
         self.inner().typ.next()
@@ -399,7 +398,7 @@ impl Node {
         self.inner().text.clone()
     }
 
-    pub fn update_maybe_dimensions(next: &MaybeNode, inner: &NodeInner) -> TreeDimensions {
+    pub fn update_maybe_dimensions(next: &MaybeNode, _inner: &NodeInner) -> TreeDimensions {
         if let Some(next) = next {
             let mut dim = next.update_subtree_dimensions();
             dim.2 = dim.depth() + 1;
@@ -410,7 +409,7 @@ impl Node {
     }
     pub fn update_decision_dimensions(
         decision: &DecisionNode,
-        inner: &NodeInner,
+        _inner: &NodeInner,
     ) -> TreeDimensions {
         let left_dims = decision.l.as_deref().map(|x| x.update_subtree_dimensions());
         let right_dims = decision.r.as_deref().map(|x| x.update_subtree_dimensions());

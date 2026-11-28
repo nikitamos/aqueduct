@@ -1,9 +1,7 @@
-use std::fmt::Display;
 use std::io::Write;
 
-use crate::nodes::TreeDimensions;
 use crate::rendering::LengthUnit::{NodeDistanceX, NodeDistanceY};
-use crate::rendering::arrow::{self, Arrow, ArrowCheckpoint, ArrowShape, ArrowTip};
+use crate::rendering::arrow::{Arrow, ArrowCheckpoint, ArrowShape, ArrowTip};
 use crate::rendering::{
     Block, LengthSpec, LengthUnit, Renderer, location, location::Location,
     location::RelativeLocation,
