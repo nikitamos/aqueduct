@@ -2,11 +2,11 @@ use std::{
     cell::RefCell,
     fmt::Debug,
     rc::{Rc, Weak},
+    sync::atomic::{AtomicU64, Ordering::Relaxed},
 };
 
 use crate::rendering::LengthUnit::NodeDistanceX;
 
-pub type NodeId = i32;
 type MaybeNode = Option<Rc<Node>>;
 type WeakNode = Option<Weak<Node>>;
 
@@ -230,8 +230,11 @@ impl NodeInner {
     }
 }
 
+pub type NodeId = u64;
+
 pub struct Node {
     inner: RefCell<NodeInner>,
+    id: NodeId,
 }
 
 impl Debug for Node {
@@ -241,6 +244,10 @@ impl Debug for Node {
 }
 
 impl Node {
+    fn next_id() -> u64 {
+        static ID_COUNTER: AtomicU64 = AtomicU64::new(0);
+        ID_COUNTER.fetch_add(1, Relaxed)
+    }
     pub fn new(text: String, typ: NodeType) -> Rc<Self> {
         Rc::new(Self {
             inner: RefCell::new(NodeInner {
@@ -253,7 +260,11 @@ impl Node {
                 parent: None,
                 next: None,
             }),
+            id: Self::next_id(),
         })
+    }
+    pub fn id(&self) -> u64 {
+        self.id
     }
     fn inner(&self) -> std::cell::Ref<'_, NodeInner> {
         self.inner.borrow()

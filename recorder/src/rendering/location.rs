@@ -1,0 +1,69 @@
+use crate::nodes::GridLocation;
+use super::NodeDistanceY;
+use super::NodeDistanceX;
+use super::LengthSpec;
+
+#[derive(Debug, Clone)]
+pub struct RelativeLocation {
+    pub shift_x: LengthSpec,
+    pub shift_y: LengthSpec,
+}
+
+impl RelativeLocation {
+    #[doc(alias = "compose")]
+    pub fn new(shift_x: LengthSpec, shift_y: LengthSpec) -> Self {
+        Self { shift_x, shift_y }
+    }
+    pub fn node_right(d: f32) -> LengthSpec {
+        d * NodeDistanceX
+    }
+    pub fn node_left(d: f32) -> LengthSpec {
+        -d * NodeDistanceX
+    }
+    pub fn node_above(d: f32) -> LengthSpec {
+        d * NodeDistanceY
+    }
+    pub fn node_below(d: f32) -> LengthSpec {
+        -d * NodeDistanceY
+    }
+
+    pub fn right(d: f32) -> Self {
+        Self::new(Self::node_right(d), LengthSpec::ZERO)
+    }
+    pub fn left(d: f32) -> Self {
+        Self::new(Self::node_left(d), LengthSpec::ZERO)
+    }
+    pub fn above(d: f32) -> Self {
+        Self::new(LengthSpec::ZERO, Self::node_above(d))
+    }
+    pub fn below(d: f32) -> Self {
+        Self::new(LengthSpec::ZERO, Self::node_below(d))
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum Location<Id = ()> {
+    Relative {
+        node: Id,
+        loc: RelativeLocation,
+    },
+    #[deprecated]
+    RelativeGrid {
+        node: Id,
+        dx: i32,
+        dy: i32,
+    },
+    Grid {
+        x: f32,
+        y: f32,
+    },
+}
+
+impl<Id> From<GridLocation> for Location<Id> {
+    fn from(GridLocation { x, y }: GridLocation) -> Self {
+        Self::Grid {
+            x: x as f32,
+            y: y as f32,
+        }
+    }
+}

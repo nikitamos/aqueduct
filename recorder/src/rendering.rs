@@ -19,11 +19,11 @@ impl Debug for LengthUnit {
     }
 }
 
-use std::{fmt::Debug, ops::Mul, rc::Rc};
+use std::{borrow::Cow, fmt::Debug, ops::Mul, rc::Rc};
 
 pub use LengthUnit::*;
 
-use crate::nodes::{GridLocation, Node, NodeType};
+use crate::nodes::{GridLocation, Node, NodeId, NodeType};
 
 impl Mul<LengthUnit> for f32 {
     type Output = LengthSpec;
@@ -54,101 +54,8 @@ impl LengthSpec {
     };
 }
 
-#[derive(Debug)]
-pub struct RelativeLocation {
-    pub shift_x: LengthSpec,
-    pub shift_y: LengthSpec,
-}
-
-impl RelativeLocation {
-    #[doc(alias = "compose")]
-    pub fn new(shift_x: LengthSpec, shift_y: LengthSpec) -> Self {
-        Self { shift_x, shift_y }
-    }
-    pub fn node_right(d: f32) -> LengthSpec {
-        d * NodeDistanceX
-    }
-    pub fn node_left(d: f32) -> LengthSpec {
-        -d * NodeDistanceX
-    }
-    pub fn node_above(d: f32) -> LengthSpec {
-        d * NodeDistanceY
-    }
-    pub fn node_below(d: f32) -> LengthSpec {
-        -d * NodeDistanceY
-    }
-
-    pub fn right(d: f32) -> Self {
-        Self::new(Self::node_right(d), LengthSpec::ZERO)
-    }
-    pub fn left(d: f32) -> Self {
-        Self::new(Self::node_left(d), LengthSpec::ZERO)
-    }
-    pub fn above(d: f32) -> Self {
-        Self::new(LengthSpec::ZERO, Self::node_above(d))
-    }
-    pub fn below(d: f32) -> Self {
-        Self::new(LengthSpec::ZERO, Self::node_below(d))
-    }
-}
-
-#[derive(Debug)]
-pub enum Location<Id = ()> {
-    Relative {
-        node: Id,
-        loc: RelativeLocation,
-    },
-    #[deprecated]
-    RelativeGrid {
-        node: Id,
-        dx: i32,
-        dy: i32,
-    },
-    Grid {
-        x: f32,
-        y: f32,
-    },
-}
-
-impl<Id> From<GridLocation> for Location<Id> {
-    fn from(GridLocation { x, y }: GridLocation) -> Self {
-        Self::Grid {
-            x: x as f32,
-            y: y as f32,
-        }
-    }
-}
-
-pub enum ArrowTip {
-    Line,
-    Arrow,
-    DotArrow,
-}
-
-pub enum ArrowShape {
-    Straight,
-    HorizontalVertical,
-    VerticalHorizontal,
-}
-
-impl ArrowShape {
-    pub const LEFT_DOWN: Self = Self::HorizontalVertical;
-    pub const RIGHT_DOWN: Self = Self::HorizontalVertical;
-    pub const LEFT_UP: Self = Self::HorizontalVertical;
-    pub const RIGHT_UP: Self = Self::HorizontalVertical;
-
-    pub const DOWN_LEFT: Self = Self::VerticalHorizontal;
-    pub const DOWN_RIGHT: Self = Self::VerticalHorizontal;
-    pub const UP_LEFT: Self = Self::VerticalHorizontal;
-    pub const UP_RIGHT: Self = Self::VerticalHorizontal;
-}
-
-pub struct Arrow<BlockId> {
-    pub tip: ArrowTip,
-    pub shape: ArrowShape,
-    pub origin: BlockId,
-    pub destination: BlockId,
-}
+mod location;
+mod arrow;
 
 pub enum BlockShape {
     Rect,
@@ -167,10 +74,10 @@ pub struct Block {
 
 pub trait Renderer {
     type BlockId: Eq + Clone;
-    fn add_arrow(&mut self, arrow: Arrow<Self::BlockId>);
+    fn add_arrow(&mut self, arrow: arrow::Arrow<Self::BlockId>);
     fn add_block(
         &mut self,
-        location: Location<Self::BlockId>,
+        location: location::Location<Self::BlockId>,
         block: Block,
     ) -> std::io::Result<Self::BlockId>;
 }
@@ -184,31 +91,43 @@ pub fn render(renderer: &mut impl Renderer, root: Rc<Node>) {
     render_impl(root, renderer);
 }
 
+enum ArrowProfile<R: Renderer> {
+    /// self, next
+    Sequence(R::BlockId, Option<R::BlockId>),
+    /// self, left, right, next
+    Branch(
+        R::BlockId,
+        Option<R::BlockId>,
+        Option<R::BlockId>,
+        Option<R::BlockId>,
+    ),
+}
+
+impl<R: Renderer> ArrowProfile<R> {}
+
 // TODO: determine whether Rc<Node> can be replaced with &Node
-fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) {
+fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) -> Option<R::BlockId> {
     node.typ(|t| match t {
         NodeType::Terminal(next) => {
-            add_node_with_cons(&node, renderer, next, BlockShape::Terminal);
+            let res_id = add_node_with_cons(&node, renderer, next, BlockShape::Terminal);
+            res_id
         }
-        NodeType::Io(next) => {
-            add_node_with_cons(&node, renderer, next, BlockShape::Parallelogram);
-        }
-        NodeType::Process(next) => {
-            add_node_with_cons(&node, renderer, next, BlockShape::Rect);
-        }
+        NodeType::Io(next) => add_node_with_cons(&node, renderer, next, BlockShape::Parallelogram),
+        NodeType::Process(next) => add_node_with_cons(&node, renderer, next, BlockShape::Rect),
         NodeType::Decision(crate::nodes::DecisionNode { l, r, next }) => {
-            add_node_with_cons(&node, renderer, next, BlockShape::Diamond);
+            let res = add_node_with_cons(&node, renderer, next, BlockShape::Diamond);
             if let Some(l) = l.clone() {
                 render_impl(l, renderer);
             }
             if let Some(r) = r.clone() {
                 render_impl(r, renderer);
             }
+            res
         }
         NodeType::Jump { target, direction } => todo!(),
         NodeType::PreconditionLoop(cycle) => todo!(),
         NodeType::PostconditionLoop { body, exit } => todo!(),
-    });
+    })
 }
 
 #[inline(always)]
@@ -217,8 +136,8 @@ fn add_node_with_cons<R: Renderer>(
     renderer: &mut R,
     next: &Option<Rc<Node>>,
     shape: BlockShape,
-) {
-    if let Err(e) = renderer.add_block(
+) -> Option<R::BlockId> {
+    let block_id = renderer.add_block(
         node.location().into(),
         Block {
             text: format!(
@@ -232,12 +151,26 @@ fn add_node_with_cons<R: Renderer>(
             ),
             shape,
         },
-    ) {
+    );
+    if let Err(ref e) = block_id {
         eprintln!("failed to render block: {e}");
     }
     if let Some(next) = next.clone() {
         render_impl(next, renderer);
     }
+    block_id.ok()
+}
+
+fn render_arrows(node: &Node, next: Option<&Node>) {
+    node.typ(|ty| match ty {
+        NodeType::Terminal(node) => todo!(),
+        NodeType::Io(node) => todo!(),
+        NodeType::Process(node) => todo!(),
+        NodeType::Decision(decision_node) => todo!(),
+        NodeType::Jump { target, direction } => todo!(),
+        NodeType::PreconditionLoop(loop_node) => todo!(),
+        NodeType::PostconditionLoop { body, exit } => todo!(),
+    });
 }
 
 pub mod latex;

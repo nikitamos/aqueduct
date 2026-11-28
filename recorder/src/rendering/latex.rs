@@ -3,8 +3,10 @@ use std::io::Write;
 
 use crate::nodes::TreeDimensions;
 use crate::rendering::LengthUnit::{NodeDistanceX, NodeDistanceY};
+use crate::rendering::arrow::{self, Arrow, ArrowCheckpoint};
 use crate::rendering::{
-    Arrow, Block, LengthSpec, LengthUnit, Location, RelativeLocation, Renderer,
+    Block, LengthSpec, LengthUnit, Renderer, location, location::Location,
+    location::RelativeLocation,
 };
 
 trait BlockLatexExt {
@@ -29,11 +31,11 @@ static PROLOGUE: &str = include_str!("tex_prologue.tex.in");
 static EPILOGUE: &str = include_str!("tex_epilogue.tex.in");
 
 // INVARIANT: self.0 is NOT Location::RelativeGrid
-pub struct LaTeXLocation(Location<u32>);
-impl From<Location<u32>> for LaTeXLocation {
-    fn from(value: Location<u32>) -> Self {
-        if let Location::RelativeGrid { node, dx, dy } = value {
-            Self(Location::Relative {
+pub struct LaTeXLocation(location::Location<u32>);
+impl From<location::Location<u32>> for LaTeXLocation {
+    fn from(value: location::Location<u32>) -> Self {
+        if let location::Location::RelativeGrid { node, dx, dy } = value {
+            Self(location::Location::Relative {
                 node,
                 loc: RelativeLocation::new(
                     dx as f32 * LengthUnit::NodeDistanceX,
@@ -76,7 +78,7 @@ impl LaTeXLocation {
         Ok(())
     }
     pub fn write_grid(grid: Location<u32>, w: &mut impl Write) -> std::io::Result<()> {
-        let Location::Grid { x, y } = grid else {
+        let location::Location::Grid { x, y } = grid else {
             panic!()
         };
         write!(
@@ -88,20 +90,31 @@ impl LaTeXLocation {
     }
 }
 
+struct CheckpointWrapper<'a>(pub &'a ArrowCheckpoint<u32>);
+impl<'a> Display for CheckpointWrapper<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.0 {
+            ArrowCheckpoint::Block(blk) => write!(f, "(n{blk})"),
+            ArrowCheckpoint::Location(Location::Grid { x, y }) => write!(f, "({},{})", x,y),
+            ArrowCheckpoint::Location(_) => todo!()
+        }
+    }
+}
+
 pub struct LaTeXArrow(Arrow<u32>);
 impl LaTeXArrow {
     pub fn tip_repr(&self) -> &'static str {
         match self.0.tip {
-            super::ArrowTip::Line => "line",
-            super::ArrowTip::Arrow => "arrow",
-            super::ArrowTip::DotArrow => "dothead",
+            super::arrow::ArrowTip::Line => "line",
+            super::arrow::ArrowTip::Arrow => "arrow",
+            super::arrow::ArrowTip::DotArrow => "dothead",
         }
     }
     pub fn shape_repr(&self) -> &'static str {
         match self.0.shape {
-            super::ArrowShape::Straight => "--",
-            super::ArrowShape::HorizontalVertical => "-|",
-            super::ArrowShape::VerticalHorizontal => "|-",
+            super::arrow::ArrowShape::Straight => "--",
+            super::arrow::ArrowShape::HorizontalVertical => "-|",
+            super::arrow::ArrowShape::VerticalHorizontal => "|-",
         }
     }
 }
@@ -109,11 +122,11 @@ impl Display for LaTeXArrow {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            r"\draw [{}] (n{}) {} (n{});",
+            r"\draw [{}] {} {} {};",
             self.tip_repr(),
-            self.0.origin,
+            CheckpointWrapper(&self.0.origin),
             self.shape_repr(),
-            self.0.destination
+            CheckpointWrapper(&self.0.destination)
         )
     }
 }
@@ -122,7 +135,6 @@ pub struct LaTeXRenderer<W: Write> {
     last_id: u32,
     out_stream: W,
 }
-
 
 impl<W: Write> Drop for LaTeXRenderer<W> {
     fn drop(&mut self) {
@@ -139,22 +151,22 @@ impl<W: Write> Renderer for LaTeXRenderer<W> {
 
     fn add_block(
         &mut self,
-        location: super::Location<Self::BlockId>,
+        location: super::location::Location<Self::BlockId>,
         block: super::Block,
     ) -> std::io::Result<Self::BlockId> {
         let location = LaTeXLocation::from(location);
         let id = self.new_id();
         write!(self.out_stream, r"\node (n{id}) ")?;
         match location.0 {
-            relative @ Location::Relative { .. } => {
+            relative @ location::Location::Relative { .. } => {
                 self.open_options(&block)?;
                 LaTeXLocation::write_relative(relative, &mut self.out_stream)?;
             }
-            grid @ Location::Grid { .. } => {
+            grid @ location::Location::Grid { .. } => {
                 LaTeXLocation::write_grid(grid, &mut self.out_stream)?;
                 self.open_options(&block)?;
             }
-            Location::RelativeGrid {
+            location::Location::RelativeGrid {
                 node: _,
                 dx: _,
                 dy: _,
