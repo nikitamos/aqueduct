@@ -230,6 +230,7 @@ impl<W: Write> LaTeXRenderer<W> {
         Ok(id)
     }
 
+    // TODO: add checkpoint caching
     fn prepare_checkpoint(
         &mut self,
         checkpoint: ArrowCheckpoint,

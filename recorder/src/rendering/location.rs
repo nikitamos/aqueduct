@@ -2,6 +2,7 @@ use super::LengthSpec;
 use super::NodeDistanceX;
 use super::NodeDistanceY;
 use crate::nodes::GridLocation;
+use crate::rendering::LengthUnit;
 
 #[derive(Debug, Clone)]
 pub struct RelativeLocation {
@@ -38,6 +39,9 @@ impl RelativeLocation {
     }
     pub fn below(d: f32) -> Self {
         Self::new(LengthSpec::ZERO, Self::node_below(d))
+    }
+    pub fn above_len(d: f32, unit: LengthUnit) -> Self {
+        Self::new(LengthSpec::ZERO, unit.x(d))
     }
 }
 

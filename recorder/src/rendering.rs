@@ -26,7 +26,7 @@ pub use LengthUnit::*;
 use crate::{
     nodes::{GridLocation, Node, NodeId, NodeType},
     rendering::{
-        arrow::{Arrow, ArrowCheckpoint},
+        arrow::{Arrow, ArrowCheckpoint, ArrowShape, ArrowTip},
         location::RelativeLocation,
     },
 };
@@ -110,42 +110,17 @@ pub fn render(renderer: &mut impl Renderer, root: Rc<Node>) {
 }
 
 #[derive(Debug)]
-struct BranchEnds {
-    first: NodeId,
-    last: NodeId,
-}
-
-pub struct BranchInfo {
-    left_displacement: RelativeLocation,
-    right_displacement: RelativeLocation,
-}
-
-impl BranchEnds {
-    fn single(node: NodeId) -> Self {
-        Self {
-            first: node,
-            last: node,
-        }
-    }
-    fn single_opt(node: Option<NodeId>) -> Option<Self> {
-        node.map(Self::single)
-    }
-}
-
-#[derive(Debug)]
-enum ArrowProfile {
+enum ArrowProfile<'a> {
     /// self, next
     Sequence(NodeId, NodeId),
     /// self, left, right, next
     Branch(
-        NodeId,
-        Option<BranchEnds>,
-        Option<BranchEnds>,
-        Option<NodeId>,
+        &'a Node,
+        Option<&'a Node>,
+        Option<&'a Node>,
     ),
 }
 
-impl ArrowProfile {}
 
 // TODO: determine whether Rc<Node> can be replaced with &Node
 /// Renders the node and whole its subtree. Returns the id of `node`
@@ -176,10 +151,9 @@ fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) -> Option<NodeId> 
                 render_arrows(
                     renderer,
                     ArrowProfile::Branch(
-                        self_id,
-                        left_id.map(BranchEnds::single),
-                        right_id.map(BranchEnds::single),
-                        next_id,
+                        &node,
+                        l.as_deref(),
+                        r.as_deref(),
                     ),
                 );
                 self_id
@@ -212,42 +186,71 @@ fn draw_decision_reconcile_arrows(
     let (Some(_leftmost), Some(_rightmost)) = (leftmost, rightmost) else {
         return;
     };
-    // create aux point
-    let checkpoint = ArrowCheckpoint::Location(location::Location::Relative {
+
+    // Here and in [`create_reconcile_arrow`] we assume that right
+    // checkpoint is higher than left
+    let right_checkpoint = ArrowCheckpoint::Location(location::Location::Relative {
         node: next.id(),
-        loc: RelativeLocation {
-            shift_x: LengthSpec::ZERO,
-            shift_y: LengthUnit::ArrowOffset.x(1.0),
-        },
+        loc: RelativeLocation::above_len(1.0, LengthUnit::ArrowOffset),
         port: location::Port::North,
     });
+    let left_checkpoint = ArrowCheckpoint::Location(location::Location::Relative {
+        node: next.id(),
+        loc: RelativeLocation::above_len(2.0, LengthUnit::ArrowOffset),
+        port: location::Port::North,
+    });
+
+    let dest_x = next.location().x;
     for n in &dangling_left {
-        renderer.add_arrow(Arrow {
-            tip: arrow::ArrowTip::Line,
-            shape: arrow::ArrowShape::VerticalHorizontal,
-            origin: ArrowCheckpoint::Block(n.id()),
-            destination: checkpoint.clone(),
-        });
+        renderer.add_arrow(create_reconcile_arrow(
+            &n,
+            dest_x,
+            &left_checkpoint,
+            &right_checkpoint,
+        ));
     }
     for n in &dangling_right {
-        renderer.add_arrow(Arrow {
-            tip: arrow::ArrowTip::Line,
-            shape: arrow::ArrowShape::VerticalHorizontal,
-            origin: ArrowCheckpoint::Block(n.id()),
-            destination: checkpoint.clone(),
-        });
+        renderer.add_arrow(create_reconcile_arrow(
+            &n,
+            dest_x,
+            &left_checkpoint,
+            &right_checkpoint,
+        ));
     }
     renderer.add_arrow(Arrow {
-        tip: arrow::ArrowTip::Line,
-        shape: arrow::ArrowShape::Straight,
-        origin: checkpoint,
+        tip: ArrowTip::Line,
+        shape: ArrowShape::Straight,
+        origin: left_checkpoint,
         destination: ArrowCheckpoint::Block(next.id()),
     });
-    // if leftmost.location().x == rightmost.location().x {
-    //     // draw one arrow
-    // } else {
-    //     // draw horizontal line
-    // }
+}
+
+#[inline]
+fn create_reconcile_arrow(
+    origin: &Node,
+    dest_x: i32,
+    left_dest: &ArrowCheckpoint,
+    right_dest: &ArrowCheckpoint,
+) -> Arrow {
+    let (tip, shape, destination) = match origin.location().x.cmp(&dest_x) {
+        std::cmp::Ordering::Less => (
+            ArrowTip::Line,
+            ArrowShape::VerticalHorizontal,
+            left_dest.clone(),
+        ),
+        std::cmp::Ordering::Equal => (ArrowTip::Line, ArrowShape::Straight, right_dest.clone()),
+        std::cmp::Ordering::Greater => (
+            ArrowTip::DotArrow,
+            ArrowShape::VerticalHorizontal,
+            right_dest.clone(),
+        ),
+    };
+    Arrow {
+        tip,
+        shape,
+        origin: ArrowCheckpoint::Block(origin.id()),
+        destination,
+    }
 }
 
 /// Represent a pair of rendered node and its continuation
@@ -317,28 +320,31 @@ fn add_node_with_cons<R: Renderer>(
 fn render_arrows<R: Renderer>(renderer: &mut R, profile: ArrowProfile) {
     let res = match profile {
         ArrowProfile::Sequence(prev, next) => renderer.add_arrow(Arrow {
-            tip: arrow::ArrowTip::Line,
-            shape: arrow::ArrowShape::Straight,
+            tip: ArrowTip::Line,
+            shape: ArrowShape::Straight,
             origin: arrow::ArrowCheckpoint::Block(prev),
             destination: arrow::ArrowCheckpoint::Block(next),
         }),
         // Branch at the end of the flowchart
-        ArrowProfile::Branch(_, None, None, None) => Ok(()),
-        ArrowProfile::Branch(root, l, r, Some(_cons)) => {
+        ArrowProfile::Branch(_, None, None) => Ok(()),
+        ArrowProfile::Branch(root, l, r) => {
+            // FIXME: make arrow straight when the brach block is directly under decision
             if let Some(left) = l {
+                let (tip, shape) = sideway_down_arrow(root.location().x, left.location().x);
                 let _ = renderer.add_arrow(Arrow {
-                    tip: arrow::ArrowTip::Arrow,
-                    shape: arrow::ArrowShape::HorizontalVertical,
-                    origin: arrow::ArrowCheckpoint::Block(root),
-                    destination: arrow::ArrowCheckpoint::Block(left.first),
+                    tip,
+                    shape,
+                    origin: arrow::ArrowCheckpoint::Block(root.id()),
+                    destination: arrow::ArrowCheckpoint::Block(left.id()),
                 });
             }
             if let Some(right) = r {
+                let (tip, shape) = sideway_down_arrow(root.location().x, right.location().x);
                 let _ = renderer.add_arrow(Arrow {
-                    tip: arrow::ArrowTip::Arrow,
-                    shape: arrow::ArrowShape::HorizontalVertical,
-                    origin: arrow::ArrowCheckpoint::Block(root),
-                    destination: arrow::ArrowCheckpoint::Block(right.first),
+                    tip,
+                    shape,
+                    origin: arrow::ArrowCheckpoint::Block(root.id()),
+                    destination: arrow::ArrowCheckpoint::Block(right.id()),
                 });
             }
             Ok(())
@@ -348,6 +354,14 @@ fn render_arrows<R: Renderer>(renderer: &mut R, profile: ArrowProfile) {
 
     if let Err(e) = res {
         eprintln!("failed to draw arrow: {e}");
+    }
+}
+
+fn sideway_down_arrow(origin_x: i32, dest_x: i32) -> (ArrowTip, ArrowShape) {
+    match origin_x.cmp(&dest_x) {
+        std::cmp::Ordering::Less => (ArrowTip::Line, ArrowShape::HorizontalVertical),
+        std::cmp::Ordering::Equal => (ArrowTip::Line, ArrowShape::Straight),
+        std::cmp::Ordering::Greater => (ArrowTip::Arrow, ArrowShape::HorizontalVertical),
     }
 }
 

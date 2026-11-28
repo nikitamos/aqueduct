@@ -15,10 +15,18 @@ fn main() {
         @ "Start"
         if "condition" {
             = "iftrue"
+            if "c3" {
+                / "y"
+            } else {
+                / "z"
+            }
         } else {
             = "iffalse :)"
             if "condition 2" {
                 / "Good bye"
+            } else {
+                = "Whooops, why are you still here"
+                / "И сниде огнь отъ Бога съ небесе"
             }
         }
         @ "End"
