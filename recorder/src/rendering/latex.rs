@@ -41,6 +41,7 @@ impl From<location::Location<u64>> for LaTeXLocation {
                     dx as f32 * LengthUnit::NodeDistanceX,
                     dy as f32 * LengthUnit::NodeDistanceY,
                 ),
+                port: location::Port::Center,
             })
         } else {
             Self(value)
@@ -62,18 +63,27 @@ impl LaTeXLocation {
         write!(f, "{}{}", length.measure, Self::unit_to_tex(length.unit))
     }
     pub fn write_relative(relative: Location<u64>, f: &mut impl Write) -> std::io::Result<()> {
-        let Location::Relative { node: id, loc } = relative else {
+        let Location::Relative {
+            node: id,
+            loc,
+            port,
+        } = relative
+        else {
             panic!("")
         };
         if loc.shift_y.measure != 0.0 {
             write!(f, "above=")?; //{} of n{id}, right={} of n{id}",
             Self::display_length(loc.shift_y, f)?;
-            write!(f, " of n{id},")?;
+            write!(f, " of n{id}")?;
+            append_port(f, port)?;
+            write!(f, ",")?;
         }
         if loc.shift_x.measure != 0.0 {
             write!(f, "right=")?;
             Self::display_length(loc.shift_x, f)?;
-            write!(f, " of n{id},")?;
+            write!(f, " of n{id}")?;
+            append_port(f, port)?;
+            write!(f, ",")?;
         }
         Ok(())
     }
@@ -88,6 +98,17 @@ impl LaTeXLocation {
             LaTeXLocation::unit_to_tex(NodeDistanceY)
         )
     }
+}
+
+fn append_port(f: &mut impl Write, port: location::Port) -> Result<(), std::io::Error> {
+    Ok(match port {
+        location::Port::Node => {}
+        location::Port::Center => write!(f, ".center")?,
+        location::Port::North => write!(f, ".north")?,
+        location::Port::East => write!(f, ".east")?,
+        location::Port::South => write!(f, ".south")?,
+        location::Port::West => write!(f, ".west")?,
+    })
 }
 
 fn tip_repr(tip: ArrowTip) -> &'static str {
@@ -118,16 +139,18 @@ impl<W: Write> Drop for LaTeXRenderer<W> {
 
 impl<W: Write> Renderer for LaTeXRenderer<W> {
     fn add_arrow(&mut self, arrow: Arrow) -> Result<(), std::io::Error> {
-        let origin = self.prepare_checkpoint(arrow.origin)?;
-        let dest = self.prepare_checkpoint(arrow.destination)?;
+        let (origin, org_port) = self.prepare_checkpoint(arrow.origin)?;
+        let (dest, dst_port) = self.prepare_checkpoint(arrow.destination)?;
 
         writeln!(
             self.out_stream,
-            r"\draw [{}] (n{}) {} (n{});",
+            r"\draw [{}] (n{}{}) {} (n{}{});",
             tip_repr(arrow.tip),
             origin,
+            org_port,
             shape_repr(arrow.shape),
-            dest
+            dest,
+            dst_port
         )?;
         Ok(())
     }
@@ -206,13 +229,15 @@ impl<W: Write> LaTeXRenderer<W> {
         Ok(id)
     }
 
-    fn prepare_checkpoint(&mut self, checkpoint: ArrowCheckpoint) -> Result<u64, std::io::Error> {
+    fn prepare_checkpoint(
+        &mut self,
+        checkpoint: ArrowCheckpoint,
+    ) -> Result<(u64, &'static str), std::io::Error> {
         match checkpoint {
-            ArrowCheckpoint::Block(blk) => Ok(blk),
-            ArrowCheckpoint::Location(loc) => self.add_node(
-                loc,
-                LaTeXNode::Checkpoint,
-            ),
+            ArrowCheckpoint::Block(blk) => Ok((blk, "")),
+            ArrowCheckpoint::Location(loc) => {
+                Ok((self.add_node(loc, LaTeXNode::Checkpoint)?, ".center"))
+            }
         }
     }
 }

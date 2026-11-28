@@ -88,7 +88,7 @@ pub enum BlockShape {
 pub struct Block {
     pub text: String,
     pub shape: BlockShape,
-    pub id: NodeId
+    pub id: NodeId,
 }
 
 pub trait Renderer {
@@ -219,6 +219,7 @@ fn draw_decision_reconcile_arrows(
             shift_x: LengthSpec::ZERO,
             shift_y: LengthUnit::ArrowOffset.x(1.0),
         },
+        port: location::Port::North,
     });
     for n in &dangling_left {
         renderer.add_arrow(Arrow {
@@ -236,6 +237,12 @@ fn draw_decision_reconcile_arrows(
             destination: checkpoint.clone(),
         });
     }
+    renderer.add_arrow(Arrow {
+        tip: arrow::ArrowTip::Line,
+        shape: arrow::ArrowShape::Straight,
+        origin: checkpoint,
+        destination: ArrowCheckpoint::Block(next.id()),
+    });
     // if leftmost.location().x == rightmost.location().x {
     //     // draw one arrow
     // } else {
@@ -292,7 +299,7 @@ fn add_node_with_cons<R: Renderer>(
                 node.location().y
             ),
             shape,
-            id: node.id()
+            id: node.id(),
         },
     );
     if let Err(ref e) = block_id {

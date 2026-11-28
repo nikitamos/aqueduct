@@ -1,7 +1,7 @@
-use crate::nodes::GridLocation;
-use super::NodeDistanceY;
-use super::NodeDistanceX;
 use super::LengthSpec;
+use super::NodeDistanceX;
+use super::NodeDistanceY;
+use crate::nodes::GridLocation;
 
 #[derive(Debug, Clone)]
 pub struct RelativeLocation {
@@ -41,11 +41,28 @@ impl RelativeLocation {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub enum Port {
+    /// No specific port
+    Node,
+    /// Center of the node
+    Center,
+    /// Midpoint of the top border of the node
+    North,
+    /// Midpoint of the right border of the node
+    East,
+    /// Midpoint of the bottom border of the node
+    South,
+    /// Midpoint of the left border of the node
+    West,
+}
+
 #[derive(Debug, Clone)]
 pub enum Location<Id = ()> {
     Relative {
         node: Id,
         loc: RelativeLocation,
+        port: Port,
     },
     #[deprecated]
     RelativeGrid {
