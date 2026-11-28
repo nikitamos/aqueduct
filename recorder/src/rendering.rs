@@ -24,8 +24,7 @@ use std::{fmt::Debug, ops::Mul, rc::Rc};
 pub use LengthUnit::*;
 
 use crate::{
-    nodes::{GridLocation, Node, NodeType},
-    rendering::arrow::Arrow,
+    nodes::{GridLocation, Node, NodeType}, rendering::{arrow::Arrow, location::RelativeLocation},
 };
 
 impl Mul<LengthUnit> for f32 {
@@ -97,14 +96,38 @@ pub fn render(renderer: &mut impl Renderer, root: Rc<Node>) {
     render_impl(root, renderer);
 }
 
+#[derive(Debug)]
+struct BranchEnds<Id> {
+    first: Id,
+    last: Id,
+}
+
+pub struct BranchInfo {
+    left_displacement: RelativeLocation,
+    right_displacement: RelativeLocation
+}
+
+impl<Id: Clone> BranchEnds<Id> {
+    fn single(node: Id) -> Self {
+        Self {
+            first: node.clone(),
+            last: node,
+        }
+    }
+    fn single_opt(node: Option<Id>) -> Option<Self> {
+        node.map(Self::single)
+    }
+}
+
+#[derive(Debug)]
 enum ArrowProfile<R: Renderer> {
     /// self, next
     Sequence(R::BlockId, R::BlockId),
     /// self, left, right, next
     Branch(
         R::BlockId,
-        Option<R::BlockId>,
-        Option<R::BlockId>,
+        Option<BranchEnds<R::BlockId>>,
+        Option<BranchEnds<R::BlockId>>,
         Option<R::BlockId>,
     ),
 }
@@ -124,21 +147,31 @@ fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) -> Option<R::Block
             render_sequence_arrow(res, renderer)
         }
         NodeType::Process(next) => {
-            let res = 
-            add_node_with_cons(&node, renderer, next, BlockShape::Rect);
+            let res = add_node_with_cons(&node, renderer, next, BlockShape::Rect);
             render_sequence_arrow(res, renderer)
-        },
+        }
         NodeType::Decision(crate::nodes::DecisionNode { l, r, next }) => {
             let res = add_node_with_cons(&node, renderer, next, BlockShape::Diamond);
-            if let Some(l) = l.clone() {
-                render_impl(l, renderer);
-            }
-            if let Some(r) = r.clone() {
-                render_impl(r, renderer);
-            }
-            res.map(RenderedNodePair::self_id)
+            let left_id = l.clone().and_then(|l| render_impl(l, renderer));
+            let right_id = r.clone().and_then(|r| render_impl(r, renderer));
+
+            res.map(|RenderedNodePair { self_id, next_id }| {
+                render_arrows(
+                    renderer,
+                    ArrowProfile::Branch(
+                        self_id.clone(),
+                        left_id.map(BranchEnds::single),
+                        right_id.map(BranchEnds::single),
+                        next_id,
+                    ),
+                );
+                self_id
+            })
         }
-        NodeType::Jump { target: _, direction: _ } => todo!(),
+        NodeType::Jump {
+            target: _,
+            direction: _,
+        } => todo!(),
         NodeType::PreconditionLoop(_cycle) => todo!(),
         NodeType::PostconditionLoop { body: _, exit: _ } => todo!(),
     })
@@ -215,7 +248,28 @@ fn render_arrows<R: Renderer>(renderer: &mut R, profile: ArrowProfile<R>) {
             origin: arrow::ArrowCheckpoint::Block(prev),
             destination: arrow::ArrowCheckpoint::Block(next),
         }),
-        ArrowProfile::Branch(_, _, _, _) => todo!(),
+        // Branch at the end of the flowchart
+        ArrowProfile::Branch(_, None, None, None) => Ok(()),
+        ArrowProfile::Branch(root, l, r, Some(cons)) => {
+            if let Some(left) = l {
+                let _ = renderer.add_arrow(Arrow {
+                    tip: arrow::ArrowTip::Arrow,
+                    shape: arrow::ArrowShape::HorizontalVertical,
+                    origin: arrow::ArrowCheckpoint::Block(root.clone()),
+                    destination: arrow::ArrowCheckpoint::Block(left.first),
+                });
+            }
+            if let Some(right) = r {
+                let _ = renderer.add_arrow(Arrow {
+                    tip: arrow::ArrowTip::Arrow,
+                    shape: arrow::ArrowShape::HorizontalVertical,
+                    origin: arrow::ArrowCheckpoint::Block(root),
+                    destination: arrow::ArrowCheckpoint::Block(right.first),
+                });
+            }
+            Ok(())
+        }
+        _ => Ok(()),
     };
 
     if let Err(e) = res {
