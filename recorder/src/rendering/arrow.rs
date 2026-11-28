@@ -2,12 +2,14 @@ use super::{Renderer, location::Location};
 
 use std::borrow::Cow;
 
+#[derive(Debug)]
 pub enum ArrowTip {
     Line,
     Arrow,
     DotArrow,
 }
 
+#[derive(Debug)]
 pub enum ArrowShape {
     Straight,
     HorizontalVertical,
