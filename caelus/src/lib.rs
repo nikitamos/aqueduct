@@ -1,5 +1,5 @@
 pub mod preview {
-    use std::{rc::Rc, sync::Arc};
+    
 
     use glam::vec2;
 use leptos::prelude::*;
@@ -101,19 +101,16 @@ use leptos::prelude::*;
 }
 
 pub mod render {
-    use std::ops::{Deref, DerefMut};
-    use std::sync::{Arc, RwLock, RwLockWriteGuard};
-    use std::{collections::HashMap, rc::Rc};
+    
+    
+    use std::collections::HashMap;
 
     use aqueduct::UnitConfig;
     use aqueduct::rendering::arrow::ArrowTip;
     use aqueduct::rendering::location::{Port, RelativeLocation};
     use aqueduct::rendering::{BlockShape, Renderer};
-    use aqueduct::{
-        nodes::{Node, NodeId},
-        rendering::arrow::Arrow,
-    };
-    use glam::{Vec2, vec2};
+    use aqueduct::nodes::NodeId;
+    use glam::Vec2;
     use leptos::leptos_dom;
     use leptos::reactive::signal::WriteSignal;
     use leptos::reactive::traits::{Update, Write};
@@ -157,7 +154,7 @@ pub mod render {
     }
 
     impl Renderer for SvgDomRenderer {
-        fn add_arrow(&mut self, arrow: aqueduct::rendering::arrow::Arrow) -> std::io::Result<()> {
+        fn add_arrow(&mut self, _arrow: aqueduct::rendering::arrow::Arrow) -> std::io::Result<()> {
             Ok(())
         }
 
