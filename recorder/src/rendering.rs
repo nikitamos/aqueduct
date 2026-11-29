@@ -140,14 +140,14 @@ fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) -> Option<NodeId> 
         }
         NodeType::Decision(crate::nodes::DecisionNode { l, r, next }) => {
             let res = add_node_with_cons(&node, renderer, next, BlockShape::Diamond);
-            let left_id = l.clone().and_then(|l| render_impl(l, renderer));
-            let right_id = r.clone().and_then(|r| render_impl(r, renderer));
+            let _left_id = l.clone().and_then(|l| render_impl(l, renderer));
+            let _right_id = r.clone().and_then(|r| render_impl(r, renderer));
 
             if let Some(next) = next.clone() {
                 draw_decision_reconcile_arrows(l.clone(), r.clone(), next, renderer);
             }
 
-            res.map(|RenderedNodePair { self_id, next_id }| {
+            res.map(|RenderedNodePair { self_id, next_id: _ }| {
                 render_arrows(
                     renderer,
                     ArrowProfile::Branch(
@@ -203,7 +203,7 @@ fn draw_decision_reconcile_arrows(
     let dest_x = next.location().x;
     for n in &dangling_left {
         renderer.add_arrow(create_reconcile_arrow(
-            &n,
+            n,
             dest_x,
             &left_checkpoint,
             &right_checkpoint,
@@ -211,7 +211,7 @@ fn draw_decision_reconcile_arrows(
     }
     for n in &dangling_right {
         renderer.add_arrow(create_reconcile_arrow(
-            &n,
+            n,
             dest_x,
             &left_checkpoint,
             &right_checkpoint,

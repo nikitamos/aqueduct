@@ -83,7 +83,7 @@ fn statement<'s>(input: &mut &'s str) -> ModalResult<Statement<'s>> {
     trace("statement", parser).parse_next(input)
 }
 
-fn statement_delimiter<'s>(input: &mut &'s str) -> ModalResult<()> {
+fn statement_delimiter(input: &mut &str) -> ModalResult<()> {
     trace(
         "statement delimiter",
         delimited(space0, alt((line_ending, ";")), space0),

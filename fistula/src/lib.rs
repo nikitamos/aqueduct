@@ -30,7 +30,7 @@ pub mod ast {
     impl AsRef<str> for StringLiteral<'_>
     {
         fn as_ref(&self) -> &str {
-            self.deref().as_ref()
+            self.deref()
         }
     }
 
