@@ -1,0 +1,14 @@
+main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+
+#preview {
+    background-color: aliceblue;
+    height: 100%;
+}
+
+#editor {
+    background-color: green;
+    height: 10px;
+}

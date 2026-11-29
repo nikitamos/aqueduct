@@ -1,0 +1,12 @@
+[package]
+name = "caelus"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+aqueduct = { version = "0.1.0", path = "../recorder" }
+console_error_panic_hook = "0.1.7"
+fistula = { version = "0.1.0", path = "../fistula" }
+glam = "0.34.3"
+leptos = { version = "0.8.23", features = ["csr"] }
+web-sys = { version = "0.3.107", features = ["CanvasRenderingContext2d", "Document", "Element", "HtmlCanvasElement", "HtmlElement", "Node", "Window"] }

@@ -69,8 +69,8 @@ impl LengthSpec {
     };
 }
 
-mod arrow;
-mod location;
+pub mod arrow;
+pub mod location;
 
 #[derive(Debug)]
 pub enum BlockShape {
