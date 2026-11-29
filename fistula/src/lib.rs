@@ -1,4 +1,5 @@
 pub mod parser;
+pub use parser::parse_string;
 pub mod ast {
     use std::{
         borrow::Cow,
@@ -10,6 +11,12 @@ pub mod ast {
 
     #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
     pub struct StringLiteral<'a>(pub Cow<'a, str>);
+
+    impl PartialEq<&str> for StringLiteral<'_> {
+        fn eq(&self, other: &&str) -> bool {
+            self.as_ref() == *other
+        }
+    }
 
     impl<'a> StringLiteral<'a> {
         pub fn borrowed(x: &'a str) -> Self {
@@ -55,10 +62,11 @@ pub mod ast {
         pub statements: Vec<Statement<'a>>,
     }
 
+    #[derive(Clone, Debug)]
     pub enum AstNode<'a> {
         StringLiteral(StringLiteral<'a>),
         Block(Block<'a>),
-        Statement(Block<'a>),
+        Statement(Statement<'a>),
     }
     pub struct Node<'a> {
         pub span: Span,

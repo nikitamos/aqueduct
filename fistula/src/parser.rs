@@ -2,47 +2,20 @@ use std::borrow::Cow;
 
 use winnow::{
     ModalResult, Parser,
-    ascii::{line_ending, space0, space1},
+    ascii::{line_ending, multispace0, multispace1, space0, space1},
     combinator::*,
-    error::{ContextError, ErrMode, StrContext, StrContextValue},
+    error::{ContextError, ErrMode, ParseError, StrContext, StrContextValue},
     stream::{Accumulate, AsChar},
-    token::{self, any, literal, none_of, one_of, take_till, take_until, take_while},
+    token::{none_of, take_till},
 };
 
-use crate::ast::{Block, Statement, StatementKind, StringLiteral};
+use crate::ast::{
+    AstNode, Block, Statement,
+    StatementKind::{self, If, IfElse},
+    StringLiteral,
+};
 
-// trait StrParser = for<'s> Fn(&mut &'s str) -> ModalResult<&'s str>;
-trait ModalParser<I, O>: Parser<I, O, ContextError> {}
-impl<T, I, O> ModalParser<I, O> for T where T: Parser<I, O, ContextError> {}
-
-// /// Returns parser that parses `seq` escaped by a backslash.
-// /// ```
-// /// use winnow::{combinator::*, Parser};
-// /// use fistula::parser::escaped;
-// /// let mut escaped_lf = escaped(|s| r#"\n"#.parse_next(s).map(|_| "\n"));
-// /// let newline = escaped_lf.parse_next(&mut r#"\n continued"#).unwrap();
-// /// assert_eq!(newline, "\n");
-// /// ```
-// pub fn escaped<'i, 's, O>(
-//     seq: impl Parser<&'i mut &'s str, O, ContextError>,
-// ) -> impl Fn(&mut &str) -> ModalResult<O>
-// where
-//     's: 'i,
-// {
-//     move |input: &mut &str| ("\"", seq).parse_next(input).map(|x| x.1)
-// }
-
-// fn x(x: &mut &str) {
-//     // let x: Result<char, ContextError> = one_of(['n', 'r', 'l', 'f']).parse_next(x);
-//     escaped(one_of(['n', 'r', 'l', 'f'])).parse_next(&mut "\\n Hello");
-// }
-
-// fn parse_terminal_quote<'s>(input: &mut &'s str) -> ModalResult<&'s str> {
-//     take_while(0.., set);
-//     peek(coun);
-// }
-
-pub fn literal_char(input: &mut &str) -> ModalResult<char> {
+fn literal_char(input: &mut &str) -> ModalResult<char> {
     none_of(['\n', '"']).parse_next(input)
 }
 
@@ -70,12 +43,37 @@ fn statement_tail<'s>(
     })
 }
 
+fn decision_tail<'s>(input: &mut &'s str) -> ModalResult<Statement<'s>> {
+    (
+        string_literal,
+        multispace1,
+        block,
+        opt(multispace0),
+        opt(preceded(("else", multispace1), block)),
+    )
+        .parse_next(input)
+        .map(
+            |(condition, _, true_branch, _, false_branch)| match false_branch {
+                None => Statement {
+                    kind: If(Box::new(true_branch)),
+                    action: condition,
+                    aborts: false,
+                },
+                Some(false_block) => Statement {
+                    kind: IfElse(Box::new(true_branch), Box::new(false_block)),
+                    action: condition,
+                    aborts: false,
+                },
+            },
+        )
+}
+
 fn statement<'s>(input: &mut &'s str) -> ModalResult<Statement<'s>> {
     let parser = dispatch! { take_till(0.., AsChar::is_space);
         "do" => cut_err(preceded(space1, statement_tail(StatementKind::Process))).context(StrContext::Label("statement")),
         "io" => cut_err(preceded(space1, statement_tail(StatementKind::Io))).context(StrContext::Label("statement")),
         "term" => cut_err(preceded(space1, statement_tail(StatementKind::Terminal))).context(StrContext::Label("statement")),
-        "if" => cut_err(todo),
+        "if" => cut_err(preceded(space1, decision_tail)),
         _ => fail.context(StrContext::Label("statement"))
                  .context(StrContext::Expected(StrContextValue::StringLiteral("do")))
                  .context(StrContext::Expected(StrContextValue::StringLiteral("io")))
@@ -136,9 +134,15 @@ fn block<'s>(input: &mut &'s str) -> ModalResult<Block<'s>> {
     .parse_next(input)
 }
 
+pub fn parse_string<'s>(input: &'s str) -> Result<AstNode<'s>, ParseError<&'s str, ContextError>> {
+    delimited(multispace0, statement_sequence, multispace0)
+        .parse(input)
+        .map(|s| AstNode::Block(Block { statements: s }))
+}
+
 // #[cfg(false)]
 #[cfg(test)]
-pub mod tests {
+mod tests {
     use rstest::rstest;
     use winnow::Parser;
 
@@ -161,8 +165,10 @@ pub mod tests {
     }
 
     mod statement {
+        use std::assert_matches;
+
         use crate::{
-            ast::StatementKind,
+            ast::{Statement, StatementKind, StringLiteral},
             parser::{statement, statement_delimiter, statement_sequence, statement_tail},
         };
         use rstest::rstest;
@@ -188,6 +194,70 @@ pub mod tests {
 
             assert_eq!(parsed.kind, expect_kind);
             assert_eq!(parsed.action.as_ref(), "tree");
+        }
+
+        mod decision {
+            use crate::ast::Block;
+            use crate::ast::Statement;
+            use crate::ast::StatementKind;
+            use crate::ast::StatementKind::If;
+            use crate::ast::StringLiteral;
+            use crate::parser::statement;
+            use rstest::fixture;
+            use rstest::rstest;
+            use winnow::Parser;
+
+            #[fixture]
+            fn true_block() -> Box<Block<'static>> {
+                Box::new(crate::ast::Block {
+                    statements: vec![Statement {
+                        kind: StatementKind::Process,
+                        action: StringLiteral::borrowed("/summon creeper"),
+                        aborts: false,
+                    }],
+                })
+            }
+
+            #[fixture]
+            fn false_block() -> Box<Block<'static>> {
+                Box::new(Block {
+                    statements: vec![Statement {
+                        kind: StatementKind::Process,
+                        action: StringLiteral::borrowed("/summon warden"),
+                        aborts: false,
+                    }],
+                })
+            }
+
+            #[rstest]
+            fn r#if(true_block: Box<Block<'static>>) {
+                let stmt = r#"if "boring" {do "/summon creeper" } "#;
+                let parsed = statement.parse(stmt).expect("must be if statement");
+
+                assert_eq!(
+                    parsed,
+                    Statement {
+                        kind: StatementKind::If(true_block),
+                        action: StringLiteral::borrowed("boring"),
+                        aborts: false
+                    }
+                );
+            }
+
+            #[rstest]
+            fn ifelse(true_block: Box<Block<'static>>, false_block: Box<Block<'static>>) {
+                let stmt = r#"if "boring" {do "/summon creeper" } else {do "/summon warden" }"#;
+                let parsed = statement.parse(stmt).expect("must be if statement");
+
+                assert_eq!(
+                    parsed,
+                    Statement {
+                        kind: StatementKind::IfElse(true_block, false_block),
+                        action: StringLiteral::borrowed("boring"),
+                        aborts: false
+                    }
+                );
+            }
         }
 
         #[rstest]
@@ -240,7 +310,7 @@ pub mod tests {
         #[rstest]
         #[case(r#"term "42""#, &["42"])]
         #[case(r#"io "1"; do "2""#, &["1", "2"])]
-        #[case(r#"io "5"; do "32"; term "Abyrvalg""#, &["5", "32", "Abyrvalg"])]
+        #[case(r#"io "5"; do "32" ; term "Abyrvalg""#, &["5", "32", "Abyrvalg"])]
         fn sequence_strings(#[case] input: &str, #[case] expected_values: &[&str]) {
             let statements = statement_sequence.parse(input).unwrap();
             for (i, (actual, expected)) in statements.into_iter().zip(expected_values).enumerate() {
