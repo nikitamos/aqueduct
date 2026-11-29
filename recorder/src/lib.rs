@@ -1,3 +1,4 @@
+use crate::rendering::{LengthSpec, LengthUnit, location::RelativeLocation};
 
 #[macro_export]
 /// # Partial update of struct
@@ -58,3 +59,48 @@ macro_rules! with {
 pub mod nodes;
 pub mod recorder;
 pub mod rendering;
+
+/// Units used by the flowchart, given in millimeters
+#[derive(Debug, Clone)]
+pub struct UnitConfig {
+    pub size_a: f32,
+    pub size_b: f32,
+    pub horizontal_distance: f32,
+    pub vertical_distance: f32,
+    pub arrow_offset: f32,
+    pub basic_thin: f32
+}
+
+impl Default for UnitConfig {
+    fn default() -> Self {
+        Self {
+            size_a: 20.0,
+            size_b: 30.0,
+            horizontal_distance: 48.0,
+            vertical_distance: 30.0,
+            arrow_offset: 2.0,
+            basic_thin: 0.4
+        }
+    }
+}
+
+impl UnitConfig {
+    #[inline]
+    pub fn length(&self, length: LengthSpec) -> f32 {
+        length.measure * self.unit(length.unit)
+    }
+    #[inline]
+    pub fn unit(&self, unit: LengthUnit) -> f32 {
+        match unit {
+            LengthUnit::NodeDistanceX => self.horizontal_distance,
+            LengthUnit::NodeDistanceY => self.vertical_distance,
+            LengthUnit::SizeA => self.size_a,
+            LengthUnit::SizeB => self.size_b,
+            LengthUnit::ArrowOffset => self.arrow_offset,
+        }
+    }
+    #[inline(always)]
+    pub fn relative(&self, RelativeLocation { shift_x, shift_y }: RelativeLocation) -> (f32, f32) {
+        (self.length(shift_x), self.length(shift_y))
+    }
+}

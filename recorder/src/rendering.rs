@@ -72,7 +72,7 @@ impl LengthSpec {
 pub mod arrow;
 pub mod location;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub enum BlockShape {
     Rect,
     Terminal,
@@ -82,6 +82,25 @@ pub enum BlockShape {
     Diamond,
     Circle,
     Invisible,
+}
+
+impl BlockShape {
+    /// Returns size of block specified by GOST 19.003-80
+    /// in the (width, height) format
+    pub fn gost_size(&self) -> (LengthSpec, LengthSpec) {
+        let (b, a) = (1.0 * SizeB, 1.0 * SizeA);
+        match self {
+            BlockShape::Rect => (b, a),
+            BlockShape::Terminal => (b, 0.5*SizeA),
+            BlockShape::Parallelogram => (b, a),
+            // Not specified
+            BlockShape::ChamferedRectUp => (b, a),
+            BlockShape::ChamferedRectDown => (b, a),
+            BlockShape::Diamond => (b, a),
+            BlockShape::Circle => (0.5 * SizeA, 0.5 * SizeA),
+            BlockShape::Invisible => (LengthSpec::ZERO, LengthSpec::ZERO),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -114,13 +133,8 @@ enum ArrowProfile<'a> {
     /// self, next
     Sequence(NodeId, NodeId),
     /// self, left, right, next
-    Branch(
-        &'a Node,
-        Option<&'a Node>,
-        Option<&'a Node>,
-    ),
+    Branch(&'a Node, Option<&'a Node>, Option<&'a Node>),
 }
-
 
 // TODO: determine whether Rc<Node> can be replaced with &Node
 /// Renders the node and whole its subtree. Returns the id of `node`
@@ -147,17 +161,18 @@ fn render_impl<R: Renderer>(node: Rc<Node>, renderer: &mut R) -> Option<NodeId> 
                 draw_decision_reconcile_arrows(l.clone(), r.clone(), next, renderer);
             }
 
-            res.map(|RenderedNodePair { self_id, next_id: _ }| {
-                render_arrows(
-                    renderer,
-                    ArrowProfile::Branch(
-                        &node,
-                        l.as_deref(),
-                        r.as_deref(),
-                    ),
-                );
-                self_id
-            })
+            res.map(
+                |RenderedNodePair {
+                     self_id,
+                     next_id: _,
+                 }| {
+                    render_arrows(
+                        renderer,
+                        ArrowProfile::Branch(&node, l.as_deref(), r.as_deref()),
+                    );
+                    self_id
+                },
+            )
         }
         NodeType::Jump {
             target: _,

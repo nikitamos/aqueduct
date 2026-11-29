@@ -1,14 +1,23 @@
 main {
     display: grid;
+    /* grid-template-columns: 1fr 1fr; */
+    grid-template-areas:
+        "pv ed"
+        "er er";
+    grid-template-rows: 4fr 1fr;
     grid-template-columns: 1fr 1fr;
 }
 
 #preview {
     background-color: aliceblue;
-    height: 100%;
+    grid-area: pv;
 }
 
 #editor {
     background-color: green;
-    height: 10px;
+    grid-area: ed;
+}
+
+#errors {
+    grid-area: er;
 }
