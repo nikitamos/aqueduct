@@ -68,12 +68,6 @@ pub enum Location<Id = ()> {
         loc: RelativeLocation,
         port: Port,
     },
-    #[deprecated]
-    RelativeGrid {
-        node: Id,
-        dx: i32,
-        dy: i32,
-    },
     Grid {
         x: f32,
         y: f32,

@@ -30,22 +30,10 @@ impl BlockLatexExt for Block {
 static PROLOGUE: &str = include_str!("tex_prologue.tex.in");
 static EPILOGUE: &str = include_str!("tex_epilogue.tex.in");
 
-// INVARIANT: self.0 is NOT Location::RelativeGrid
 pub struct LaTeXLocation(location::Location<u64>);
 impl From<location::Location<u64>> for LaTeXLocation {
     fn from(value: location::Location<u64>) -> Self {
-        if let location::Location::RelativeGrid { node, dx, dy } = value {
-            Self(location::Location::Relative {
-                node,
-                loc: RelativeLocation::new(
-                    dx as f32 * LengthUnit::NodeDistanceX,
-                    dy as f32 * LengthUnit::NodeDistanceY,
-                ),
-                port: location::Port::Center,
-            })
-        } else {
             Self(value)
-        }
     }
 }
 
@@ -220,11 +208,6 @@ impl<W: Write> LaTeXRenderer<W> {
                 LaTeXLocation::write_grid(grid, &mut self.out_stream)?;
                 self.open_options(&block)?;
             }
-            location::Location::RelativeGrid {
-                node: _,
-                dx: _,
-                dy: _,
-            } => unreachable!(),
         };
         self.close_options_and_finalize(block)?;
         Ok(id)
