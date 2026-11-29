@@ -1,0 +1,10 @@
+[package]
+name = "fistula"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+winnow = "1.0.5"
+
+[dev-dependencies]
+rstest = "0.29.0"

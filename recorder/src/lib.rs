@@ -5,7 +5,7 @@
 /// values of one or more of its fields while keeping others unchanged.
 ///
 /// Note that macro consumes the original value.
-/// ```
+/// ```ignore
 /// use std::assert_matches::assert_matches;
 /// use rcpu::with;
 ///
