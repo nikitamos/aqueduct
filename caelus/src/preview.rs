@@ -4,7 +4,24 @@ use leptos::prelude::*;
 
 use crate::render::{DomBlock, FlowchartState};
 #[component]
-fn SvgDefintions() -> impl IntoView {
+fn SvgDefintions(units: UnitConfig) -> impl IntoView {
+    let UnitConfig {
+        size_a: a,
+        size_b: b,
+        horizontal_distance: dh,
+        vertical_distance: dv,
+        arrow_offset: aroft,
+        basic_thin,
+    } = units;
+    let ha = a / 2.0;
+    let hb = b / 2.0;
+    let qa = a / 4.0;
+    let qb = b / 4.0;
+    let a_3_4 = 0.75 * b;
+    let b_qa = b - qa;
+    let bias = basic_thin/2.0;
+    let bias = format!("translate({bias},{bias})");
+
     view! {
         <defs>
         <!-- Arrow tips -->
@@ -18,46 +35,56 @@ fn SvgDefintions() -> impl IntoView {
 
         <!-- Blocks -->
         <symbol id="rect">
-            <rect width="20" height="15" stroke="green" fill="transparent" />
+            <rect width={b} height={a} stroke-width=basic_thin stroke="green" fill="transparent" transform=bias.clone()/>
         </symbol>
         <symbol id="diamond">
-            <path d="M 10 0 L 20 7.5 L 10 15 L 0 7.5 L 10 0" stroke="blue" fill="transparent"></path>
+            <path d=format!(
+                    "M {hb} 0
+                     L {b} {ha}
+                     L {hb} {a}
+                     L 0 {ha}
+                     L {hb} 0")
+                     stroke-width=basic_thin
+                     transform=bias.clone()
+                     stroke="blue" fill="transparent"></path>
         </symbol>
         <symbol id="terminal">
-            <!-- h = 0.5a, r=0.25a -->
-            <!-- FIXME: it uses B instead of A -->
             <path
-                d="
-                M  5 0
-                L 15 0
-                A 5 5 0 0 1 15 10
-                L  5 10
-                A 5 5 0 0 1 5 0
-            "
+                d=format!("
+                M {qa} 0
+                L {b_qa} 0
+                A {qa} {qa} 0 0 1 {b_qa} {ha}
+                L {qa} {ha}
+                A {qa} {qa} 0 0 1 {qa} 0
+                ")
+                stroke-width=basic_thin
+                transform=bias.clone()
                 stroke="yellow" fill="transparent" />
         </symbol>
         <symbol id="io">
             <!-- 0.25a -->
+            <g>
             <path
-                d="
-                M 3.75 0
-                L 20 0
-                L 16.25 15
-                L 0 15
-                L 3.75 0
-                "
-                stroke="blue" fill="transparent" />
+                d=format!("
+                M {qa} 0
+                L {b} 0
+                L {b_qa} {a}
+                L 0 {a}
+                L {qa} 0
+                ")
+                stroke-width=basic_thin stroke="blue" fill="transparent" transform=bias/>
+            </g>
         </symbol>
     </defs>}
 }
 
 #[component]
-pub fn Preview(flowchart: ReadSignal<FlowchartState>) -> impl IntoView {
+pub fn Preview(flowchart: ReadSignal<FlowchartState>, units: UnitConfig) -> impl IntoView {
     view! {
         <p>"Preview"</p>
         <!-- Convention: all units are mm -->
-        <svg width="300" height="200" xmlns="http://www.w3.org/2000/svg">
-        <SvgDefintions/>
+        <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+        <SvgDefintions units/>
 
         <For
             each=move || flowchart.read().blocks.clone()
@@ -66,15 +93,6 @@ pub fn Preview(flowchart: ReadSignal<FlowchartState>) -> impl IntoView {
             >
             <Block block/>
         </For>
-        <use href="#rect" x="20" />
-
-        // <use href="#diamond" x="20" />
-        // <use href="#terminal" x="20" transform="" />
-        // <use href="#io" x="40" y="40" />
-        // <use href="#tip-arrow" x="40" y="40" fill="cyan" />
-        // <use href="#tip-dotted" x="50" y="40" fill="cyan" transform="translate(-1.06,-1.06)"/>
-        // <use href="#tip-dotted" fill="cyan" transform="translate(50, 40) rotate(270) translate(-1.06,-1.06)" />
-
 
     </svg>
     }

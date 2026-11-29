@@ -28,7 +28,21 @@ fn Editor(mut renderer: SvgDomRenderer, errors: WriteSignal<String>) -> impl Int
     view! {
         <p>Editor</p>
         <button on:click=on_submit>Ready</button>
-        <textarea node_ref=input_text>"Hello?"</textarea>
+        <textarea node_ref=input_text>
+r#"
+term "start"
+io "x"
+do "y"
+
+if "??" {
+  do "z"
+  io "w"
+} else {
+  do "8"
+}
+
+term "end""#
+        </textarea>
     }
 }
 
@@ -47,6 +61,7 @@ fn element_by_id<T: JsCast>(id: &str) -> Option<T> {
 
 fn main() {
     console_error_panic_hook::set_once();
+    let units = UnitConfig::default();
     let (flowchart_read, flowchart_write) = signal(FlowchartState::default());
     let renderer = SvgDomRenderer::new(flowchart_write, UnitConfig::default());
     let (errors, errors_write) = signal(String::new());
@@ -66,7 +81,7 @@ fn main() {
 
     let fw_read = flowchart_read;
     mount_to(element_by_id("preview").unwrap(), move || {
-        Preview(PreviewProps { flowchart: fw_read })
+        Preview(PreviewProps { flowchart: fw_read , units})
     })
     .forget();
 }
