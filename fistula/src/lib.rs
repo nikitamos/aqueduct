@@ -2,10 +2,7 @@ pub mod ast;
 pub mod builder;
 pub mod parser;
 
-use aqueduct::{
-    recorder::FlowchartRecorder,
-    rendering::{Renderer, render},
-};
+use aqueduct::rendering::{Renderer, render};
 pub use builder::record_ast;
 pub use parser::parse_string;
 use winnow::error::{ContextError, ParseError};
@@ -19,7 +16,7 @@ pub enum ConvertError<'s> {
 
 /// Convenience wrapper that parses AST
 /// and the renders it using given renderer
-pub fn parse_and_render<'s, 'r, R: Renderer>(
+pub fn parse_and_render<'s, R: Renderer>(
     input: &'s str,
     renderer: &mut R,
 ) -> Result<(), ConvertError<'s>> {

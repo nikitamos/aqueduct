@@ -2,9 +2,7 @@ pub mod editor;
 pub mod preview;
 pub mod render;
 pub mod tabs {
-    use leptos::{
-        html::{a, div}, prelude::*, svg::view,
-    };
+    use leptos::prelude::*;
 
     #[slot]
     pub struct Tab<'a> {

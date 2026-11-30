@@ -1,5 +1,4 @@
 use aqueduct::UnitConfig;
-use glam::vec2;
 use leptos::{logging::log, prelude::*};
 
 use crate::render::{DomArrow, DomBlock, FlowchartState};
@@ -11,8 +10,8 @@ fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
     let ha = move || a() / 2.0;
     let hb = move || b() / 2.0;
     let qa = move || a() / 4.0;
-    let qb = move || b() / 4.0;
-    let a_3_4 = move || 0.75 * b();
+    let _qb = move || b() / 4.0;
+    let _a_3_4 = move || 0.75 * b();
     let b_qa = move || b() - qa();
     let bias = move || basic_thin() / 2.0;
     let bias = move || format!("translate({},{})", bias(), bias());
@@ -30,7 +29,7 @@ fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
 
         <!-- Blocks -->
         <symbol id="rect">
-            <rect width={b} height={a} stroke-width=basic_thin stroke="green" fill="transparent" transform=bias.clone()/>
+            <rect width={b} height={a} stroke-width=basic_thin stroke="green" fill="transparent" transform=bias/>
         </symbol>
         <symbol id="diamond">
             <path d=move || format!(
@@ -41,7 +40,7 @@ fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
                      L {hb} 0",
                      hb=hb(),b=b(),a=a(),ha=ha())
                      stroke-width=basic_thin
-                     transform=bias.clone()
+                     transform=bias
                      stroke="blue" fill="transparent"></path>
         </symbol>
         <symbol id="terminal">
@@ -54,7 +53,7 @@ fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
                 A {qa} {qa} 0 0 1 {qa} 0
                 ", qa=qa(),b_qa=b_qa(),ha=ha())
                 stroke-width=basic_thin
-                transform=bias.clone()
+                transform=bias
                 stroke="yellow" fill="transparent" />
         </symbol>
         <symbol id="io">
@@ -113,7 +112,7 @@ fn Arrow<'a>(
         begin,
         midway,
         end,
-        tip,
+        tip: _,
     }: &'a DomArrow,
     units: ReadSignal<UnitConfig>,
 ) -> impl IntoView + use<> {

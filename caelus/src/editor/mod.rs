@@ -1,16 +1,15 @@
 use std::rc::Rc;
 
-use aqueduct::{UnitConfig, nodes::Node, rendering::render};
+use aqueduct::nodes::Node;
 use leptos::{
-    html::{Div, Textarea},
+    html::Textarea,
     prelude::*,
 };
 
-use crate::render::{FlowchartState, SvgDomRenderer};
 
 mod gap_buffer;
 
-const SAMPLE: &'static str = r#"term "start"
+const SAMPLE: &str = r#"term "start"
 io "x"
 do "y"
 
@@ -29,7 +28,7 @@ pub fn Editor(
     flowchart: WriteSignal<Option<Rc<Node>>, LocalStorage>
 ) -> impl IntoView {
     let input_text: NodeRef<Textarea> = NodeRef::new();
-    let mut recompute_str = move |source: &str| match fistula::parse_string(source) {
+    let recompute_str = move |source: &str| match fistula::parse_string(source) {
         Ok(ast) => {
             let root = fistula::record_ast(ast).collect_to_node();
             if root.is_none() {

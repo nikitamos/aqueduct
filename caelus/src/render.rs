@@ -7,10 +7,9 @@ use aqueduct::rendering::arrow::{ArrowCheckpoint, ArrowTip};
 use aqueduct::rendering::location::{Port, RelativeLocation};
 use aqueduct::rendering::{BlockShape, Renderer};
 use glam::{Vec2, vec2};
-use leptos::leptos_dom;
 use leptos::logging::log;
 use leptos::reactive::signal::WriteSignal;
-use leptos::reactive::traits::{UntrackableGuard, Update, Write};
+use leptos::reactive::traits::{Update, Write};
 
 #[derive(Debug, Clone)]
 pub struct DomArrow {
@@ -147,7 +146,8 @@ impl SvgDomRenderer {
         location: aqueduct::rendering::location::Location<u64>,
         writer: &impl DerefMut<Target = FlowchartState>,
     ) -> Vec2 {
-        let center_position = match location {
+        
+        match location {
             aqueduct::rendering::location::Location::Relative { node, loc, port } => {
                 let base = writer
                     .blocks
@@ -159,7 +159,6 @@ impl SvgDomRenderer {
             aqueduct::rendering::location::Location::Grid { x, y } => {
                 Vec2::new(self.grid.x * x, self.grid.y * y)
             }
-        };
-        center_position
+        }
     }
 }

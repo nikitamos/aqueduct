@@ -5,11 +5,10 @@ use std::str::FromStr;
 use aqueduct::UnitConfig;
 use aqueduct::nodes::Node;
 use aqueduct::rendering::render;
-use caelus::editor::{Editor, EditorProps};
-use caelus::preview::{Preview, PreviewProps};
+use caelus::editor::Editor;
+use caelus::preview::Preview;
 use caelus::render::{FlowchartState, SvgDomRenderer};
 use caelus::tabs::{Tab, Tabs};
-use leptos::html::{Div, Textarea, div};
 use leptos::leptos_dom::helpers::document;
 use leptos::logging::log;
 use leptos::mount::mount_to;
@@ -97,7 +96,7 @@ fn App() -> impl IntoView {
         <div id="editor">
         <Tabs>
             <Tab slot name="Editor">
-            <Editor flowchart=unprocessed_flowchart_write errors=errors_write.clone() />
+            <Editor flowchart=unprocessed_flowchart_write errors=errors_write />
             </Tab>
             <Tab slot name="Parameters">
                 <Units units=units/>
@@ -107,7 +106,7 @@ fn App() -> impl IntoView {
         <div id="preview">
         <Tabs>
             <Tab slot name="Preview">
-                <Preview flowchart=flowchart_read.clone() units=units.read_only() />
+                <Preview flowchart=flowchart_read units=units.read_only() />
             </Tab>
             <Tab slot name="Export">
                 "Not implemented: SVG, TikZ export"
@@ -122,5 +121,5 @@ fn App() -> impl IntoView {
 
 fn main() {
     console_error_panic_hook::set_once();
-    mount_to(element_by_id("app_mount").unwrap(), move || App()).forget();
+    mount_to(element_by_id("app_mount").unwrap(), App).forget();
 }

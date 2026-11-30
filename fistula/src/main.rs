@@ -1,4 +1,4 @@
-use aqueduct::{recorder::FlowchartRecorder, rendering::latex::LaTeXRenderer};
+use aqueduct::rendering::latex::LaTeXRenderer;
 
 fn main() {
     let f = std::fs::read_to_string(std::env::args().nth(1).unwrap()).unwrap();
@@ -9,6 +9,7 @@ fn main() {
                 std::fs::OpenOptions::new()
                     .write(true)
                     .create(true)
+                    .truncate(true)
                     .open("out.tex")
                     .unwrap(),
             );
