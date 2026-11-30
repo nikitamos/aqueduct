@@ -3,11 +3,11 @@ use std::ops::DerefMut;
 
 use aqueduct::UnitConfig;
 use aqueduct::nodes::NodeId;
-use aqueduct::rendering::arrow::{ArrowCheckpoint, ArrowTip};
+use aqueduct::rendering::arrow::{ArrowCheckpoint, ArrowShape, ArrowTip};
 use aqueduct::rendering::location::{Port, RelativeLocation};
 use aqueduct::rendering::{BlockShape, Renderer};
 use glam::{Vec2, vec2};
-use leptos::logging::log;
+use leptos::logging::{debug_log, log};
 use leptos::reactive::signal::WriteSignal;
 use leptos::reactive::traits::{Update, Write};
 
@@ -17,6 +17,7 @@ pub struct DomArrow {
     pub midway: Option<Vec2>,
     pub end: Vec2,
     pub tip: ArrowTip,
+    pub tip_rotation: f32
 }
 
 #[derive(Debug, Clone)]
@@ -26,9 +27,6 @@ pub struct DomBlock {
     pub text: String,
     pub shape: BlockShape,
 }
-
-#[derive(Debug, Default)]
-struct FlowchartStateInner {}
 
 #[derive(Debug, Default, Clone)]
 pub struct FlowchartState {
@@ -63,18 +61,26 @@ pub struct SvgDomRenderer {
 
 impl Renderer for SvgDomRenderer {
     fn add_arrow(&mut self, arrow: aqueduct::rendering::arrow::Arrow) -> std::io::Result<()> {
-        log!("{arrow:#?}");
         let mut writer = self.state.write();
-        let begin = self.resolve_checkpoint(arrow.origin, &writer);
-        let end = self.resolve_checkpoint(arrow.destination, &writer);
-        
+        let (begin, end, tip_rotation) = self.resolve_checkpoints(arrow.origin, arrow.destination, arrow.shape, &writer);
+
         let midway = match arrow.shape {
             aqueduct::rendering::arrow::ArrowShape::Straight => None,
-            aqueduct::rendering::arrow::ArrowShape::HorizontalVertical => Some(vec2(end.x, begin.y)),
-            aqueduct::rendering::arrow::ArrowShape::VerticalHorizontal => Some(vec2(begin.x, end.y)),
+            aqueduct::rendering::arrow::ArrowShape::HorizontalVertical => {
+                Some(vec2(end.x, begin.y))
+            }
+            aqueduct::rendering::arrow::ArrowShape::VerticalHorizontal => {
+                Some(vec2(begin.x, end.y))
+            }
         };
-        log!("b={begin:?} m={midway:?} e={end:?} s={:?}", arrow.shape);
-        writer.arrows.push(DomArrow { begin, midway, end, tip: arrow.tip });
+        debug_log!("b={begin:?} m={midway:?} e={end:?} s={:?}", arrow.shape);
+        writer.arrows.push(DomArrow {
+            begin,
+            midway,
+            end,
+            tip: arrow.tip,
+            tip_rotation
+        });
         Ok(())
     }
 
@@ -124,20 +130,83 @@ impl SvgDomRenderer {
             Port::South => Vec2::Y,
             Port::West => Vec2::NEG_X,
         };
-        multiple * node_size
+        0.5 * multiple * node_size
     }
-    fn resolve_checkpoint(
+    fn resolve_checkpoint<'w>(
         &self,
         checkpoint: ArrowCheckpoint,
-        writer: &impl DerefMut<Target = FlowchartState>,
-    ) -> Vec2 {
+        writer: &'w impl DerefMut<Target = FlowchartState>,
+    ) -> (Vec2, Option<&'w DomBlock>) {
         match checkpoint {
-            ArrowCheckpoint::Block(blk) => writer
-                .blocks
-                .get(&blk)
-                .expect("contract violation: node must be created before being referenced")
-                .center_position, // todo: port (or dirty white background)
-            ArrowCheckpoint::Location(location) => self.resolve_location(location, writer),
+            ArrowCheckpoint::Block(blk) => {
+                let block = writer
+                    .blocks
+                    .get(&blk)
+                    .expect("contract violation: node must be created before being referenced");
+
+                (block.center_position, Some(block))
+            } // todo: port (or dirty white background)
+            ArrowCheckpoint::Location(location) => (self.resolve_location(location, writer), None),
+        }
+    }
+
+    fn resolve_checkpoints(
+        &self,
+        origin: ArrowCheckpoint,
+        dest: ArrowCheckpoint,
+        shape: ArrowShape,
+        writer: &impl DerefMut<Target = FlowchartState>,
+    ) -> (Vec2, Vec2, f32) {
+        let origin = self.resolve_checkpoint(origin, writer);
+        let dest = self.resolve_checkpoint(dest, writer);
+        let (origin_port, dest_port) = Self::guess_ports(origin.0, dest.0, shape);
+
+        (
+            self.adjust_checkpoint(origin, origin_port),
+            self.adjust_checkpoint(dest, dest_port),
+            Self::tip_rotation(dest_port)
+        )
+    }
+
+    fn tip_rotation(port: Port) -> f32 {
+        match port {
+            Port::North => 270.0,
+            Port::West => 180.0,
+            Port::South => 90.0,
+            Port::East => 0.0,
+            _ => 0.0
+        }
+    }
+
+    fn adjust_checkpoint(&self, checkpoint: (Vec2, Option<&DomBlock>), port: Port) -> Vec2 {
+        checkpoint.0 + self.port_adjustment(port, checkpoint.1.map_or_default(|b| b.size))
+    }
+
+    fn guess_ports(origin_center: Vec2, dest_center: Vec2, shape: ArrowShape) -> (Port, Port) {
+        use ArrowShape::*;
+        use std::cmp::Ordering::*;
+        match (
+            origin_center.x.partial_cmp(&dest_center.x),
+            origin_center.y.partial_cmp(&dest_center.y),
+            shape,
+        ) {
+            (None, _, _) | (_, None, _) => (Port::Center, Port::Center),
+            (Some(Greater), Some(Greater), HorizontalVertical) => (Port::West, Port::South),
+            (Some(Greater), Some(Less), HorizontalVertical) => (Port::West, Port::North),
+            (Some(Less), Some(Greater), HorizontalVertical) => (Port::East, Port::South),
+            (Some(Less), Some(Less), HorizontalVertical) => (Port::East, Port::North),
+
+            (Some(Greater), Some(Greater), VerticalHorizontal) => (Port::North, Port::East),
+            (Some(Greater), Some(Less), VerticalHorizontal) => (Port::South, Port::East),
+            (Some(Less), Some(Greater), VerticalHorizontal) => (Port::North, Port::West),
+            (Some(Less), Some(Less), VerticalHorizontal) => (Port::South, Port::West),
+
+            (Some(Equal), Some(Less), _) => (Port::South, Port::North),
+            (Some(Equal), Some(Greater), _) => (Port::North, Port::South),
+            (Some(Less), Some(Equal), _) => (Port::East, Port::West),
+            (Some(Greater), Some(Equal), _) => (Port::West, Port::East),
+
+            _ => (Port::Node, Port::Node),
         }
     }
 
@@ -146,7 +215,6 @@ impl SvgDomRenderer {
         location: aqueduct::rendering::location::Location<u64>,
         writer: &impl DerefMut<Target = FlowchartState>,
     ) -> Vec2 {
-        
         match location {
             aqueduct::rendering::location::Location::Relative { node, loc, port } => {
                 let base = writer

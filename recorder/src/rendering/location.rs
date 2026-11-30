@@ -52,12 +52,16 @@ pub enum Port {
     /// Center of the node
     Center,
     /// Midpoint of the top border of the node
+    #[doc(alias="Top")]
     North,
     /// Midpoint of the right border of the node
+    #[doc(alias="Right")]
     East,
     /// Midpoint of the bottom border of the node
+    #[doc(alias="Bottom")]
     South,
     /// Midpoint of the left border of the node
+    #[doc(alias="Left")]
     West,
 }
 

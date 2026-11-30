@@ -1,4 +1,5 @@
-use aqueduct::UnitConfig;
+use aqueduct::{UnitConfig, rendering::arrow::ArrowTip};
+use glam::{Vec2, vec2};
 use leptos::{logging::log, prelude::*};
 
 use crate::render::{DomArrow, DomBlock, FlowchartState};
@@ -80,7 +81,6 @@ pub fn Preview(
     units: ReadSignal<UnitConfig>,
 ) -> impl IntoView {
     view! {
-        <p>"Preview"</p>
         <svg width="100%" height="100%" viewBox=move || format!("{} {} {} {}",
             flowchart.read().top_left().x,
             flowchart.read().top_left().y,
@@ -106,21 +106,68 @@ pub fn Preview(
     }
 }
 
+fn end_bias(tip: ArrowTip, rotation: f32) -> Vec2 {
+    (match rotation {
+        0.0 => Vec2::X,
+        90.0 => Vec2::Y,
+        180.0 => Vec2::NEG_X,
+        270.0 => Vec2::NEG_Y,
+        _ => Vec2::ZERO
+    }) * (match tip {
+        ArrowTip::Line => 0.0,
+        ArrowTip::Arrow => 2.05,
+        ArrowTip::DotArrow => 2.1+1.01,
+    })
+}
+
+fn tip_bias(tip: ArrowTip) -> Vec2 {
+    match tip {
+        ArrowTip::Line => Vec2::ZERO,
+        ArrowTip::Arrow => vec2(0.0, -0.9),
+        ArrowTip::DotArrow => vec2(-1.06, -1.06),
+    }
+}
+
 #[component]
 fn Arrow<'a>(
     #[prop(name = "arrow")] DomArrow {
         begin,
         midway,
         end,
-        tip: _,
+        tip,
+        tip_rotation
     }: &'a DomArrow,
     units: ReadSignal<UnitConfig>,
 ) -> impl IntoView + use<> {
+    let bias = Vec2::splat(units.get_untracked().basic_thin) / 2.0;
+    let tip_name = match tip {
+        aqueduct::rendering::arrow::ArrowTip::Line => None,
+        aqueduct::rendering::arrow::ArrowTip::Arrow => Some("#tip-arrow"),
+        aqueduct::rendering::arrow::ArrowTip::DotArrow => Some("#tip-dotted"),
+    };
+
+    let tip_rotation = tip_rotation.clone();
+    let tip_bias = tip_bias(*tip);
+    let line_end = end + end_bias(*tip, tip_rotation);
+    let end = end.clone();
     view! {
-        <path d=match *midway {
-            Some(m) => format!("M {} {} L {} {} L {} {}", begin.x, begin.y, m.x, m.y, end.x, end.y),
-            None => format!("M {} {} L {} {}", begin.x, begin.y, end.x, end.y),
-        } stroke-width=units.get_untracked().basic_thin stroke="aqua" fill="none"/>
+        <g transform=format!("translate({},{})", bias.x, bias.y)>
+            <path d=match *midway {
+                Some(m) => format!("M {} {} L {} {} L {} {}", begin.x, begin.y, m.x, m.y, line_end.x, line_end.y),
+                None => format!("M {} {} L {} {}", begin.x, begin.y, line_end.x, line_end.y),
+            } stroke-width=units.get_untracked().basic_thin
+            stroke="aqua"
+            fill="none"
+            />
+            <Show
+                when=move || tip_name.is_some()>    
+                    <use
+                        href=tip_name
+                        // 0.9 is half-height of the arrow
+                        transform=format!("translate({}, {}) rotate({tip_rotation}) translate({}, {})", end.x, end.y, tip_bias.x, tip_bias.y)
+                        />
+            </Show>
+        </g>
     }
 }
 
