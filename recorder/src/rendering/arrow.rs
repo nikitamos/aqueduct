@@ -30,6 +30,7 @@ impl ArrowShape {
     pub const UP_RIGHT: Self = Self::VerticalHorizontal;
 }
 
+#[derive(Debug)]
 pub struct Arrow {
     pub tip: ArrowTip,
     pub shape: ArrowShape,

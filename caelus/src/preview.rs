@@ -1,8 +1,8 @@
 use aqueduct::UnitConfig;
 use glam::vec2;
-use leptos::prelude::*;
+use leptos::{logging::log, prelude::*};
 
-use crate::render::{DomBlock, FlowchartState};
+use crate::render::{DomArrow, DomBlock, FlowchartState};
 #[component]
 fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
     let a = move || units.get().size_a;
@@ -98,9 +98,33 @@ pub fn Preview(
             <Block block/>
         </For>
 
+        {move || flowchart.read().arrows.iter()
+            .map(|arrow| view! {
+                <Arrow arrow units/>
+            }).collect_view()}
+
     </svg>
     }
 }
+
+#[component]
+fn Arrow<'a>(
+    #[prop(name = "arrow")] DomArrow {
+        begin,
+        midway,
+        end,
+        tip,
+    }: &'a DomArrow,
+    units: ReadSignal<UnitConfig>,
+) -> impl IntoView + use<> {
+    view! {
+        <path d=match *midway {
+            Some(m) => format!("M {} {} L {} {} L {} {}", begin.x, begin.y, m.x, m.y, end.x, end.y),
+            None => format!("M {} {} L {} {}", begin.x, begin.y, end.x, end.y),
+        } stroke-width=units.get_untracked().basic_thin stroke="aqua" fill="none"/>
+    }
+}
+
 #[component]
 fn Block(block: DomBlock) -> Option<impl IntoView> {
     let shape = match block.shape {
@@ -111,10 +135,13 @@ fn Block(block: DomBlock) -> Option<impl IntoView> {
         aqueduct::rendering::BlockShape::ChamferedRectDown => todo!(),
         aqueduct::rendering::BlockShape::Diamond => "#diamond",
         aqueduct::rendering::BlockShape::Circle => todo!(),
-        aqueduct::rendering::BlockShape::Invisible => return None,
+        aqueduct::rendering::BlockShape::Invisible => {
+            log!("invisible node at {}", block.center_position);
+            return None;
+        }
     };
     let position = block.center_position - 0.5 * block.size;
     Some(view! {
-        <use href={shape} x={position.x} y={position.y}/>
+        <use href={shape} x={position.x} y={position.y} data-debug=block.text/>
     })
 }

@@ -1,15 +1,16 @@
 use std::collections::HashMap;
+use std::ops::DerefMut;
 
 use aqueduct::UnitConfig;
 use aqueduct::nodes::NodeId;
-use aqueduct::rendering::arrow::ArrowTip;
+use aqueduct::rendering::arrow::{ArrowCheckpoint, ArrowTip};
 use aqueduct::rendering::location::{Port, RelativeLocation};
 use aqueduct::rendering::{BlockShape, Renderer};
-use glam::Vec2;
+use glam::{Vec2, vec2};
 use leptos::leptos_dom;
 use leptos::logging::log;
 use leptos::reactive::signal::WriteSignal;
-use leptos::reactive::traits::{Update, Write};
+use leptos::reactive::traits::{UntrackableGuard, Update, Write};
 
 #[derive(Debug, Clone)]
 pub struct DomArrow {
@@ -33,9 +34,9 @@ struct FlowchartStateInner {}
 #[derive(Debug, Default, Clone)]
 pub struct FlowchartState {
     pub blocks: HashMap<NodeId, DomBlock>,
-    pub arrows: HashMap<u64, DomArrow>,
+    pub arrows: Vec<DomArrow>,
     top_left: Vec2,
-    bottom_right: Vec2
+    bottom_right: Vec2,
 }
 
 impl FlowchartState {
@@ -62,7 +63,19 @@ pub struct SvgDomRenderer {
 }
 
 impl Renderer for SvgDomRenderer {
-    fn add_arrow(&mut self, _arrow: aqueduct::rendering::arrow::Arrow) -> std::io::Result<()> {
+    fn add_arrow(&mut self, arrow: aqueduct::rendering::arrow::Arrow) -> std::io::Result<()> {
+        log!("{arrow:#?}");
+        let mut writer = self.state.write();
+        let begin = self.resolve_checkpoint(arrow.origin, &writer);
+        let end = self.resolve_checkpoint(arrow.destination, &writer);
+        
+        let midway = match arrow.shape {
+            aqueduct::rendering::arrow::ArrowShape::Straight => None,
+            aqueduct::rendering::arrow::ArrowShape::HorizontalVertical => Some(vec2(end.x, begin.y)),
+            aqueduct::rendering::arrow::ArrowShape::VerticalHorizontal => Some(vec2(begin.x, end.y)),
+        };
+        log!("b={begin:?} m={midway:?} e={end:?} s={:?}", arrow.shape);
+        writer.arrows.push(DomArrow { begin, midway, end, tip: arrow.tip });
         Ok(())
     }
 
@@ -72,24 +85,11 @@ impl Renderer for SvgDomRenderer {
         block: aqueduct::rendering::Block,
     ) -> std::io::Result<aqueduct::nodes::NodeId> {
         let mut writer = self.state.write();
-        let center_position = match location {
-            aqueduct::rendering::location::Location::Relative { node, loc, port } => {
-                let base = writer
-                    .blocks
-                    .get(&node)
-                    .ok_or_else(|| leptos_dom::log!("whoops, contract violated"))
-                    .expect("contract violation: dependency must be created first");
-                let adj = self.relative_location(loc) + self.port_adjustment(port, base.size);
-                base.center_position + adj
-            }
-            aqueduct::rendering::location::Location::Grid { x, y } => {
-                Vec2::new(self.grid.x * x, self.grid.y * y)
-            }
-        };
+        let center_position = self.resolve_location(location, &writer);
 
         let size = self.size_of_shape(block.shape);
-        writer.top_left = writer.top_left.min(center_position - size/2.0);
-        writer.bottom_right = writer.bottom_right.max(center_position + size/2.0);
+        writer.top_left = writer.top_left.min(center_position - size / 2.0);
+        writer.bottom_right = writer.bottom_right.max(center_position + size / 2.0);
         writer.blocks.insert(
             block.id,
             DomBlock {
@@ -103,15 +103,11 @@ impl Renderer for SvgDomRenderer {
     }
 }
 impl SvgDomRenderer {
-    #[deprecated="Create new renderer instead"]
-    pub fn clear(&mut self) {
-        self.state.update(|x| {
+    pub fn new(state: WriteSignal<FlowchartState>, units: UnitConfig) -> Self {
+        state.update(|x| {
             x.clear();
         });
-    }
-    pub fn new(state: WriteSignal<FlowchartState>, units: UnitConfig) -> Self {
         let grid = (units.horizontal_distance, units.vertical_distance).into();
-        log!("{grid:#?}");
         Self { grid, state, units }
     }
     fn size_of_shape(&self, shape: BlockShape) -> Vec2 {
@@ -130,5 +126,40 @@ impl SvgDomRenderer {
             Port::West => Vec2::NEG_X,
         };
         multiple * node_size
+    }
+    fn resolve_checkpoint(
+        &self,
+        checkpoint: ArrowCheckpoint,
+        writer: &impl DerefMut<Target = FlowchartState>,
+    ) -> Vec2 {
+        match checkpoint {
+            ArrowCheckpoint::Block(blk) => writer
+                .blocks
+                .get(&blk)
+                .expect("contract violation: node must be created before being referenced")
+                .center_position, // todo: port (or dirty white background)
+            ArrowCheckpoint::Location(location) => self.resolve_location(location, writer),
+        }
+    }
+
+    fn resolve_location(
+        &self,
+        location: aqueduct::rendering::location::Location<u64>,
+        writer: &impl DerefMut<Target = FlowchartState>,
+    ) -> Vec2 {
+        let center_position = match location {
+            aqueduct::rendering::location::Location::Relative { node, loc, port } => {
+                let base = writer
+                    .blocks
+                    .get(&node)
+                    .expect("contract violation: node must be created before being referenced");
+                let adj = self.relative_location(loc) + self.port_adjustment(port, base.size);
+                base.center_position + adj
+            }
+            aqueduct::rendering::location::Location::Grid { x, y } => {
+                Vec2::new(self.grid.x * x, self.grid.y * y)
+            }
+        };
+        center_position
     }
 }
