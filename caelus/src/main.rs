@@ -42,7 +42,7 @@ where
         <Show
             when=move || error.get().is_some()
         >
-        <span class="error">{error.read().as_ref().map(T::Err::to_string)}</span>
+        <span class="error">{move || error.read().as_ref().map(T::Err::to_string)}</span>
         </Show>
     }
 }
@@ -52,7 +52,7 @@ fn Units(units: RwSignal<UnitConfig>) -> impl IntoView {
     view! {
         <div>
         Size A:
-        <ValidatedInput get=move || units.get().size_a set=move |x| units.write().size_a = x/>
+        <ValidatedInput get=move || units.get_untracked().size_a set=move |x| units.write().size_a = x/>
         <br/>
         Size B:
         <ValidatedInput get=move || units.get().size_b set=move |x| units.write().size_b = x/>
@@ -88,8 +88,8 @@ fn App() -> impl IntoView {
     Effect::new(move || {
         if let Some(node) = unprocessed_flowchart.get() {
             let units = units.get();
+            log!("{:?}", &units);
             let mut renderer = SvgDomRenderer::new(flowchart_write, units);
-            renderer.clear();
             render(&mut renderer, node);
         }
     });

@@ -5,22 +5,17 @@ use leptos::prelude::*;
 use crate::render::{DomBlock, FlowchartState};
 #[component]
 fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
-    let UnitConfig {
-        size_a: a,
-        size_b: b,
-        horizontal_distance: dh,
-        vertical_distance: dv,
-        arrow_offset: aroft,
-        basic_thin,
-    } = units.get();
-    let ha = a / 2.0;
-    let hb = b / 2.0;
-    let qa = a / 4.0;
-    let qb = b / 4.0;
-    let a_3_4 = 0.75 * b;
-    let b_qa = b - qa;
-    let bias = basic_thin / 2.0;
-    let bias = format!("translate({bias},{bias})");
+    let a = move || units.get().size_a;
+    let b = move || units.get().size_b;
+    let basic_thin = move || units.get().basic_thin;
+    let ha = move || a() / 2.0;
+    let hb = move || b() / 2.0;
+    let qa = move || a() / 4.0;
+    let qb = move || b() / 4.0;
+    let a_3_4 = move || 0.75 * b();
+    let b_qa = move || b() - qa();
+    let bias = move || basic_thin() / 2.0;
+    let bias = move || format!("translate({},{})", bias(), bias());
 
     view! {
         <defs>
@@ -38,25 +33,26 @@ fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
             <rect width={b} height={a} stroke-width=basic_thin stroke="green" fill="transparent" transform=bias.clone()/>
         </symbol>
         <symbol id="diamond">
-            <path d=format!(
+            <path d=move || format!(
                     "M {hb} 0
                      L {b} {ha}
                      L {hb} {a}
                      L 0 {ha}
-                     L {hb} 0")
+                     L {hb} 0",
+                     hb=hb(),b=b(),a=a(),ha=ha())
                      stroke-width=basic_thin
                      transform=bias.clone()
                      stroke="blue" fill="transparent"></path>
         </symbol>
         <symbol id="terminal">
             <path
-                d=format!("
+                d=move || format!("
                 M {qa} 0
                 L {b_qa} 0
                 A {qa} {qa} 0 0 1 {b_qa} {ha}
                 L {qa} {ha}
                 A {qa} {qa} 0 0 1 {qa} 0
-                ")
+                ", qa=qa(),b_qa=b_qa(),ha=ha())
                 stroke-width=basic_thin
                 transform=bias.clone()
                 stroke="yellow" fill="transparent" />
@@ -65,13 +61,14 @@ fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
             <!-- 0.25a -->
             <g>
             <path
-                d=format!("
+                d=move || format!("
                 M {qa} 0
                 L {b} 0
                 L {b_qa} {a}
                 L 0 {a}
                 L {qa} 0
-                ")
+                ",
+                qa=qa(),b=b(),a=a(),b_qa=b_qa())
                 stroke-width=basic_thin stroke="blue" fill="transparent" transform=bias/>
             </g>
         </symbol>
@@ -79,7 +76,10 @@ fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
 }
 
 #[component]
-pub fn Preview(flowchart: ReadSignal<FlowchartState>, units: ReadSignal<UnitConfig>) -> impl IntoView {
+pub fn Preview(
+    flowchart: ReadSignal<FlowchartState>,
+    units: ReadSignal<UnitConfig>,
+) -> impl IntoView {
     view! {
         <p>"Preview"</p>
         <svg width="100%" height="100%" viewBox=move || format!("{} {} {} {}",

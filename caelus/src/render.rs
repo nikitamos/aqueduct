@@ -7,6 +7,7 @@ use aqueduct::rendering::location::{Port, RelativeLocation};
 use aqueduct::rendering::{BlockShape, Renderer};
 use glam::Vec2;
 use leptos::leptos_dom;
+use leptos::logging::log;
 use leptos::reactive::signal::WriteSignal;
 use leptos::reactive::traits::{Update, Write};
 
@@ -49,7 +50,7 @@ impl FlowchartState {
     }
     pub fn size(&self) -> Vec2 {
         // todo: take line width into account
-        self.bottom_right - self.top_left + Vec2::splat(5.0)
+        self.bottom_right - self.top_left * 1.01
     }
 }
 
@@ -102,6 +103,7 @@ impl Renderer for SvgDomRenderer {
     }
 }
 impl SvgDomRenderer {
+    #[deprecated="Create new renderer instead"]
     pub fn clear(&mut self) {
         self.state.update(|x| {
             x.clear();
@@ -109,6 +111,7 @@ impl SvgDomRenderer {
     }
     pub fn new(state: WriteSignal<FlowchartState>, units: UnitConfig) -> Self {
         let grid = (units.horizontal_distance, units.vertical_distance).into();
+        log!("{grid:#?}");
         Self { grid, state, units }
     }
     fn size_of_shape(&self, shape: BlockShape) -> Vec2 {
