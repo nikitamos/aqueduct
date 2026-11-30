@@ -32,7 +32,14 @@ fn App() -> impl IntoView {
     let (errors, errors_write) = signal(String::new());
     view! {
         <div id="editor">
-        <Editor renderer errors=errors_write.clone() />
+        <Tabs>
+            <Tab slot name="Editor">
+            <Editor renderer errors=errors_write.clone() />
+            </Tab>
+            <Tab slot name="Parameters">
+                "Not implemented yet"
+            </Tab>
+        </Tabs>
         </div>
         <div id="preview">
         <Preview flowchart=flowchart_read.clone() units />
@@ -40,10 +47,6 @@ fn App() -> impl IntoView {
         <div id="errors">
         <Errors errors />
         </div>
-        <Tabs>
-            <Tab slot name="1">"First"</Tab>
-            <Tab slot name="2">"Second"</Tab>
-        </Tabs>
     }
 }
 

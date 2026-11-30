@@ -3,29 +3,36 @@ pub mod preview;
 pub mod render;
 pub mod tabs {
     use leptos::{
-        html::{a, div},
-        prelude::*,
+        html::{a, div}, prelude::*, svg::view,
     };
 
     #[slot]
     pub struct Tab<'a> {
         pub name: &'a str,
-        pub children: ChildrenFn,
+        pub children: Children,
     }
 
     #[component]
     pub fn Tabs<'a>(tab: Vec<Tab<'a>>) -> impl IntoView {
+        // FIXME: This may cause every tab to re-render on switch
+        let (current, set_current) = signal(0);
         let (headers, tabs): (Vec<_>, Vec<_>) = tab
             .into_iter()
             .enumerate()
             .map(|(i, tab)| {
                 (
-                    {
-                        a().class("tab-link")
-                            .child(tab.name)
-                            .attr("data-tab-current", i == 0)
+                    view! {
+                        <a class="tab-link"
+                            data-tab-current=move || current.get() == i
+                            on:click=move |_ev| *set_current.write() = i>
+                            {tab.name}
+                        </a>
                     },
-                    (*tab.children)(),
+                    view! {
+                        <div class="tab" data-tab-active=move || current.get() == i>
+                            {(tab.children)()}
+                        </div>
+                    },
                 )
             })
             .unzip();
@@ -36,7 +43,6 @@ pub mod tabs {
                 </nav>
                 <div class="tab-content">
                 { tabs.collect_view() }
-                // TODO: render here content of currently selected tab
                 </div>
             </div>
         }

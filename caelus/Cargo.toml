@@ -9,4 +9,5 @@ console_error_panic_hook = "0.1.7"
 fistula = { version = "0.1.0", path = "../fistula" }
 glam = "0.34.3"
 leptos = { version = "0.8.23", features = ["csr"] }
+leptos_router = "0.8.17"
 web-sys = { version = "0.3.107", features = ["CanvasRenderingContext2d", "DataTransfer", "Document", "Element", "HtmlCanvasElement", "HtmlElement", "Node", "Window"] }

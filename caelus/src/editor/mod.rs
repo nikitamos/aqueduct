@@ -35,11 +35,11 @@ pub fn Editor(mut renderer: SvgDomRenderer, errors: WriteSignal<String>) -> impl
         }
         Err(p) => *errors.write() = p.to_string(),
     };
-    let mut recompute_str2 = recompute_str.clone();
-    let recompute = move |_ev| {
-        let source = input_text.get().expect("textarea must be mounted").value();
-        recompute_str2(&source);
-    };
+    // let mut recompute_str2 = recompute_str.clone();
+    // let recompute = move |_ev| {
+    //     let source = input_text.get().expect("textarea must be mounted").value();
+    //     recompute_str2(&source);
+    // };
 
     let (line_count, set_line_count) = signal(SAMPLE.lines().count());
 
@@ -63,7 +63,7 @@ pub fn Editor(mut renderer: SvgDomRenderer, errors: WriteSignal<String>) -> impl
     };
 
     view! {
-        <p>Editor <button on:click=recompute>Ready</button></p>
+        // <p>Editor <button on:click=recompute>Ready</button></p>
 
         <div id="editor-container">
             <ol class="line-numbers">
