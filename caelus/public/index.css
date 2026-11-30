@@ -4,6 +4,7 @@
 
 body {
     color: var(--text);
+    background-color: var(--base);
 }
 
 #app_mount {
@@ -15,7 +16,6 @@ body {
     grid-template-columns: 0.5fr 0.5fr;
     gap: 4px;
     height: 100vh;
-    background-color: var(--base);
 }
 
 #app_mount>div {
@@ -33,6 +33,9 @@ body {
     color: var(--red);
 }
 
+.error {
+    color: var(--red);
+}
 
 #preview svg {
     background-color: var(--mantle);
@@ -40,7 +43,7 @@ body {
 
 #editor {
     display: grid;
-    grid-template-rows: min-content 1fr;
+    grid-template-rows: 1fr;
     grid-area: ed;
     background-color: var(--crust);
 }

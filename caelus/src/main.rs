@@ -1,4 +1,9 @@
+use std::fmt::Display;
+use std::rc::Rc;
+use std::str::FromStr;
+
 use aqueduct::UnitConfig;
+use aqueduct::nodes::Node;
 use aqueduct::rendering::render;
 use caelus::editor::{Editor, EditorProps};
 use caelus::preview::{Preview, PreviewProps};
@@ -17,6 +22,55 @@ fn Errors(errors: ReadSignal<String>) -> impl IntoView {
         <pre>{errors}</pre>
     }
 }
+#[component]
+fn ValidatedInput<T>(get: impl Fn() -> T + 'static, set: impl Fn(T) + 'static) -> impl IntoView
+where
+    T: FromStr + Clone + Display + 'static,
+    <T as FromStr>::Err: ToString + Clone + Send + Sync + 'static,
+{
+    let (error, set_error) = signal(None::<T::Err>);
+    view! {
+        <input type="text" on:input:target=move |ev| {
+            match T::from_str(&ev.target().value()) {
+                Ok(v) => {
+                    set(v);
+                    *set_error.write() = None;
+                },
+                Err(e) => *set_error.write() = Some(e),
+            }
+        } value=format!("{}", get())/>
+        <Show
+            when=move || error.get().is_some()
+        >
+        <span class="error">{error.read().as_ref().map(T::Err::to_string)}</span>
+        </Show>
+    }
+}
+
+#[component]
+fn Units(units: RwSignal<UnitConfig>) -> impl IntoView {
+    view! {
+        <div>
+        Size A:
+        <ValidatedInput get=move || units.get().size_a set=move |x| units.write().size_a = x/>
+        <br/>
+        Size B:
+        <ValidatedInput get=move || units.get().size_b set=move |x| units.write().size_b = x/>
+        <br/>
+        Horizontal distance:
+        <ValidatedInput get=move || units.get().horizontal_distance set=move |x| units.write().horizontal_distance = x/>
+        <br/>
+        Vertical distance:
+        <ValidatedInput get=move || units.get().vertical_distance set=move |x| units.write().vertical_distance = x/>
+        <br/>
+        Arrow offset:
+        <ValidatedInput get=move || units.get().arrow_offset set=move |x| units.write().arrow_offset = x/>
+        <br/>
+        Line width:
+        <ValidatedInput get=move || units.get().basic_thin set=move |x| units.write().basic_thin = x/>
+        </div>
+    }
+}
 
 fn element_by_id<T: JsCast>(id: &str) -> Option<T> {
     document()
@@ -26,23 +80,39 @@ fn element_by_id<T: JsCast>(id: &str) -> Option<T> {
 
 #[component]
 fn App() -> impl IntoView {
-    let units = UnitConfig::default();
+    let units = RwSignal::new(UnitConfig::default());
     let (flowchart_read, flowchart_write) = signal(FlowchartState::default());
-    let renderer = SvgDomRenderer::new(flowchart_write, UnitConfig::default());
     let (errors, errors_write) = signal(String::new());
+    let (unprocessed_flowchart, unprocessed_flowchart_write) = signal_local(None::<Rc<Node>>);
+
+    Effect::new(move || {
+        if let Some(node) = unprocessed_flowchart.get() {
+            let units = units.get();
+            let mut renderer = SvgDomRenderer::new(flowchart_write, units);
+            renderer.clear();
+            render(&mut renderer, node);
+        }
+    });
     view! {
         <div id="editor">
         <Tabs>
             <Tab slot name="Editor">
-            <Editor renderer errors=errors_write.clone() />
+            <Editor flowchart=unprocessed_flowchart_write errors=errors_write.clone() />
             </Tab>
             <Tab slot name="Parameters">
-                "Not implemented yet"
+                <Units units=units/>
             </Tab>
         </Tabs>
         </div>
         <div id="preview">
-        <Preview flowchart=flowchart_read.clone() units />
+        <Tabs>
+            <Tab slot name="Preview">
+                <Preview flowchart=flowchart_read.clone() units=units.read_only() />
+            </Tab>
+            <Tab slot name="Export">
+                "Not implemented: SVG, TikZ export"
+            </Tab>
+        </Tabs>
         </div>
         <div id="errors">
         <Errors errors />

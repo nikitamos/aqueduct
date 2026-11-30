@@ -41,9 +41,9 @@ pub mod tabs {
                 <nav class="tab-bar">
                 { headers.collect_view() }
                 </nav>
-                <div class="tab-content">
+                // <div class="tab-content">
                 { tabs.collect_view() }
-                </div>
+                // </div>
             </div>
         }
     }

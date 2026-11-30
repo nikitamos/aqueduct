@@ -1,10 +1,12 @@
-use aqueduct::rendering::render;
+use std::rc::Rc;
+
+use aqueduct::{UnitConfig, nodes::Node, rendering::render};
 use leptos::{
     html::{Div, Textarea},
     prelude::*,
 };
 
-use crate::render::SvgDomRenderer;
+use crate::render::{FlowchartState, SvgDomRenderer};
 
 mod gap_buffer;
 
@@ -22,16 +24,20 @@ term "end"
 "#;
 
 #[component]
-pub fn Editor(mut renderer: SvgDomRenderer, errors: WriteSignal<String>) -> impl IntoView {
+pub fn Editor(
+    errors: WriteSignal<String>,
+    flowchart: WriteSignal<Option<Rc<Node>>, LocalStorage>
+) -> impl IntoView {
     let input_text: NodeRef<Textarea> = NodeRef::new();
     let mut recompute_str = move |source: &str| match fistula::parse_string(source) {
         Ok(ast) => {
-            renderer.clear();
-            let Some(root) = fistula::record_ast(ast).collect_to_node() else {
+            let root = fistula::record_ast(ast).collect_to_node();
+            if root.is_none() {
                 *errors.write() = "empty flowchart".to_string();
                 return;
-            };
-            render(&mut renderer, root);
+            }
+            *errors.write() = String::new();
+            *flowchart.write() = root;
         }
         Err(p) => *errors.write() = p.to_string(),
     };

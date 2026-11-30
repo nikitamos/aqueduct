@@ -4,7 +4,7 @@ use leptos::prelude::*;
 
 use crate::render::{DomBlock, FlowchartState};
 #[component]
-fn SvgDefintions(units: UnitConfig) -> impl IntoView {
+fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
     let UnitConfig {
         size_a: a,
         size_b: b,
@@ -12,7 +12,7 @@ fn SvgDefintions(units: UnitConfig) -> impl IntoView {
         vertical_distance: dv,
         arrow_offset: aroft,
         basic_thin,
-    } = units;
+    } = units.get();
     let ha = a / 2.0;
     let hb = b / 2.0;
     let qa = a / 4.0;
@@ -79,7 +79,7 @@ fn SvgDefintions(units: UnitConfig) -> impl IntoView {
 }
 
 #[component]
-pub fn Preview(flowchart: ReadSignal<FlowchartState>, units: UnitConfig) -> impl IntoView {
+pub fn Preview(flowchart: ReadSignal<FlowchartState>, units: ReadSignal<UnitConfig>) -> impl IntoView {
     view! {
         <p>"Preview"</p>
         <svg width="100%" height="100%" viewBox=move || format!("{} {} {} {}",
