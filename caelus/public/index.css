@@ -18,6 +18,9 @@ main {
     background-color: var(--base);
 }
 
+.tabs {
+    grid-area: er;
+}
 main>div {
     border-radius: 6px;
 }
