@@ -1,10 +1,11 @@
 use aqueduct::UnitConfig;
 use aqueduct::rendering::render;
-use caelus::preview::{Preview, PreviewProps};
 use caelus::editor::{Editor, EditorProps};
+use caelus::preview::{Preview, PreviewProps};
 use caelus::render::{FlowchartState, SvgDomRenderer};
-use leptos::html::{Textarea};
+use leptos::html::{Div, Textarea, div};
 use leptos::leptos_dom::helpers::document;
+use leptos::logging::log;
 use leptos::mount::mount_to;
 use leptos::prelude::*;
 use web_sys::wasm_bindgen::JsCast;
@@ -22,32 +23,27 @@ fn element_by_id<T: JsCast>(id: &str) -> Option<T> {
         .and_then(|x| x.dyn_into().ok())
 }
 
-fn main() {
-    console_error_panic_hook::set_once();
+#[component]
+fn App() -> impl IntoView {
     let units = UnitConfig::default();
     let (flowchart_read, flowchart_write) = signal(FlowchartState::default());
     let renderer = SvgDomRenderer::new(flowchart_write, UnitConfig::default());
     let (errors, errors_write) = signal(String::new());
 
-    mount_to(element_by_id("editor").unwrap(), move || {
-        Editor(EditorProps {
-            renderer,
-            errors: errors_write,
-        })
-    })
-    .forget();
+    view! {
+        <div id="editor">
+        <Editor renderer errors=errors_write.clone() />
+        </div>
+        <div id="preview">
+        <Preview flowchart=flowchart_read.clone() units />
+        </div>
+        <div id="errors">
+        <Errors errors />
+        </div>
+    }
+}
 
-    mount_to(element_by_id("errors").unwrap(), move || {
-        Errors(ErrorsProps { errors })
-    })
-    .forget();
-
-    let fw_read = flowchart_read;
-    mount_to(element_by_id("preview").unwrap(), move || {
-        Preview(PreviewProps {
-            flowchart: fw_read,
-            units,
-        })
-    })
-    .forget();
+fn main() {
+    console_error_panic_hook::set_once();
+    mount_to(element_by_id("app_mount").unwrap(), move || App()).forget();
 }

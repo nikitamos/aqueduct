@@ -6,7 +6,7 @@ body {
     color: var(--text);
 }
 
-main {
+#app_mount {
     display: grid;
     grid-template-areas:
         "ed pv"
@@ -21,7 +21,7 @@ main {
 .tabs {
     grid-area: er;
 }
-main>div {
+#app_mount>div {
     border-radius: 6px;
 }
 
