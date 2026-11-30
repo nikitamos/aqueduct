@@ -48,12 +48,11 @@ fn decision_tail<'s>(input: &mut &'s str) -> ModalResult<Statement<'s>> {
         string_literal,
         multispace1,
         block,
-        opt(multispace0),
-        opt(preceded(("else", multispace1), block)),
+        opt(preceded(((multispace0, "else"), multispace1), block)),
     )
         .parse_next(input)
         .map(
-            |(condition, _, true_branch, _, false_branch)| match false_branch {
+            |(condition, _, true_branch, false_branch)| match false_branch {
                 None => Statement {
                     kind: If(Box::new(true_branch)),
                     action: condition,
@@ -231,7 +230,7 @@ mod tests {
 
             #[rstest]
             fn r#if(true_block: Box<Block<'static>>) {
-                let stmt = r#"if "boring" {do "/summon creeper" } "#;
+                let stmt = r#"if "boring" {do "/summon creeper" }"#;
                 let parsed = statement.parse(stmt).expect("must be if statement");
 
                 assert_eq!(
@@ -331,6 +330,28 @@ mod tests {
             for (i, (actual, expected)) in statements.into_iter().zip(expected_values).enumerate() {
                 assert_eq!(actual.kind, *expected, "statement #{i} has wrong kind");
             }
+        }
+
+        #[rstest]
+        #[case(r#"if "cond" { do "x" }
+                     term "end""#)]
+        #[case(r#"if "cond" { do "x" }  term "end""#)]
+        fn statement_after_if(#[case] input: &str) {
+            let statements = statement_sequence.parse(input).unwrap();
+            assert_matches!(
+                statements[0],
+                Statement {
+                    kind: StatementKind::If(_),
+                    ..
+                }
+            );
+            assert_matches!(
+                statements[1],
+                Statement {
+                    kind: StatementKind::Terminal,
+                    ..
+                }
+            );
         }
     }
     #[rstest]
