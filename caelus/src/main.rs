@@ -3,6 +3,7 @@ use aqueduct::rendering::render;
 use caelus::editor::{Editor, EditorProps};
 use caelus::preview::{Preview, PreviewProps};
 use caelus::render::{FlowchartState, SvgDomRenderer};
+use caelus::tabs::{Tab, Tabs};
 use leptos::html::{Div, Textarea, div};
 use leptos::leptos_dom::helpers::document;
 use leptos::logging::log;
@@ -29,7 +30,6 @@ fn App() -> impl IntoView {
     let (flowchart_read, flowchart_write) = signal(FlowchartState::default());
     let renderer = SvgDomRenderer::new(flowchart_write, UnitConfig::default());
     let (errors, errors_write) = signal(String::new());
-
     view! {
         <div id="editor">
         <Editor renderer errors=errors_write.clone() />
@@ -40,6 +40,10 @@ fn App() -> impl IntoView {
         <div id="errors">
         <Errors errors />
         </div>
+        <Tabs>
+            <Tab slot name="1">"First"</Tab>
+            <Tab slot name="2">"Second"</Tab>
+        </Tabs>
     }
 }
 
