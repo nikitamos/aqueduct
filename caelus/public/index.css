@@ -1,23 +1,97 @@
+:root {
+    --family-monospace: monospace;
+}
+
+body {
+    color: var(--text);
+}
+
 main {
     display: grid;
-    /* grid-template-columns: 1fr 1fr; */
     grid-template-areas:
-        "pv ed"
+        "ed pv"
         "er er";
-    grid-template-rows: 4fr 1fr;
-    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 0.8fr 0.2fr;
+    grid-template-columns: 0.5fr 0.5fr;
+    gap: 4px;
+    height: 100vh;
+    background-color: var(--base);
+}
+
+main>div {
+    border-radius: 6px;
 }
 
 #preview {
-    background-color: aliceblue;
+    background-color: var(--crust);
     grid-area: pv;
-}
-
-#editor {
-    background-color: green;
-    grid-area: ed;
 }
 
 #errors {
     grid-area: er;
+    background-color: var(--crust);
+    color: var(--red);
+}
+
+
+#preview svg {
+    background-color: var(--mantle);
+}
+
+#editor {
+    display: grid;
+    grid-template-rows: min-content 1fr;
+    grid-area: ed;
+    background-color: var(--crust);
+}
+
+#editor-container {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: 100%;
+    font-size: 16px;
+    font-family: var(--family-monospace);
+}
+
+#editor-area {
+    background-color: var(--mantle);
+    /* white-space: pre-wrap; */
+    padding: 0;
+    margin: 0;
+    baseline-shift: 0;
+    border: none;
+    padding-left: 2px;
+    color: var(--text);
+    resize: none;
+}
+
+#editor-area:focus {
+    outline: none;
+}
+
+.line-numbers {
+    list-style-type: none;
+    border-right: 1px solid var(--overlay2);
+    background-color: var(--mantle);
+    margin: 0;
+    user-select: none;
+    text-align: right;
+    color: var(--subtext0);
+    padding: 0px 12px;
+}
+
+/* .line-number {
+
+} */
+
+.line-numbers,
+.line-number,
+#editor-area {
+    line-height: 1.5;
+    font-size: 16px;
+    font-family: var(--family-monospace);
+}
+
+::selection {
+    background: color-mix(in srgb, transparent 80%, var(--overlay2) 20%)
 }

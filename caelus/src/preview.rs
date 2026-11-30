@@ -19,7 +19,7 @@ fn SvgDefintions(units: UnitConfig) -> impl IntoView {
     let qb = b / 4.0;
     let a_3_4 = 0.75 * b;
     let b_qa = b - qa;
-    let bias = basic_thin/2.0;
+    let bias = basic_thin / 2.0;
     let bias = format!("translate({bias},{bias})");
 
     view! {
@@ -82,8 +82,12 @@ fn SvgDefintions(units: UnitConfig) -> impl IntoView {
 pub fn Preview(flowchart: ReadSignal<FlowchartState>, units: UnitConfig) -> impl IntoView {
     view! {
         <p>"Preview"</p>
-        <!-- Convention: all units are mm -->
-        <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+        <svg width="100%" height="100%" viewBox=move || format!("{} {} {} {}",
+            flowchart.read().top_left().x,
+            flowchart.read().top_left().y,
+            flowchart.read().size().x,
+            flowchart.read().size().y,
+        ) xmlns="http://www.w3.org/2000/svg" id="flowchart-preview">
         <SvgDefintions units/>
 
         <For
@@ -109,8 +113,7 @@ fn Block(block: DomBlock) -> Option<impl IntoView> {
         aqueduct::rendering::BlockShape::Circle => todo!(),
         aqueduct::rendering::BlockShape::Invisible => return None,
     };
-    let offset = vec2(50.0, 50.0);
-    let position = block.center_position - 0.5 * block.size + offset;
+    let position = block.center_position - 0.5 * block.size;
     Some(view! {
         <use href={shape} x={position.x} y={position.y}/>
     })

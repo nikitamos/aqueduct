@@ -33,15 +33,27 @@ struct FlowchartStateInner {}
 pub struct FlowchartState {
     pub blocks: HashMap<NodeId, DomBlock>,
     pub arrows: HashMap<u64, DomArrow>,
+    top_left: Vec2,
+    bottom_right: Vec2
 }
 
 impl FlowchartState {
     pub fn clear(&mut self) {
         self.blocks.clear();
         self.arrows.clear();
+        self.top_left = Vec2::ZERO;
+        self.bottom_right = Vec2::ZERO;
+    }
+    pub fn top_left(&self) -> Vec2 {
+        self.top_left
+    }
+    pub fn size(&self) -> Vec2 {
+        // todo: take line width into account
+        self.bottom_right - self.top_left + Vec2::splat(5.0)
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct SvgDomRenderer {
     grid: Vec2,
     units: UnitConfig,
@@ -74,11 +86,14 @@ impl Renderer for SvgDomRenderer {
             }
         };
 
+        let size = self.size_of_shape(block.shape);
+        writer.top_left = writer.top_left.min(center_position - size/2.0);
+        writer.bottom_right = writer.bottom_right.max(center_position + size/2.0);
         writer.blocks.insert(
             block.id,
             DomBlock {
                 center_position,
-                size: self.size_of_shape(block.shape),
+                size,
                 text: block.text,
                 shape: block.shape,
             },

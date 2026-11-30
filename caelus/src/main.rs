@@ -1,50 +1,13 @@
 use aqueduct::UnitConfig;
 use aqueduct::rendering::render;
 use caelus::preview::{Preview, PreviewProps};
+use caelus::editor::{Editor, EditorProps};
 use caelus::render::{FlowchartState, SvgDomRenderer};
-use leptos::html::Textarea;
+use leptos::html::{Textarea};
 use leptos::leptos_dom::helpers::document;
 use leptos::mount::mount_to;
 use leptos::prelude::*;
 use web_sys::wasm_bindgen::JsCast;
-
-#[component]
-fn Editor(mut renderer: SvgDomRenderer, errors: WriteSignal<String>) -> impl IntoView {
-    let input_text: NodeRef<Textarea> = NodeRef::new();
-    let on_submit = move |_ev| {
-        let source = input_text.get().expect("textarea must be mounted").value();
-        match fistula::parse_string(&source) {
-            Ok(ast) => {
-                renderer.clear();
-                let Some(root) = fistula::record_ast(ast).collect_to_node() else {
-                    *errors.write() = "empty flowchart".to_string();
-                    return;
-                };
-                render(&mut renderer, root);
-            }
-            Err(p) => *errors.write() = p.to_string(),
-        }
-    };
-    view! {
-        <p>Editor</p>
-        <button on:click=on_submit>Ready</button>
-        <textarea node_ref=input_text>
-r#"
-term "start"
-io "x"
-do "y"
-
-if "??" {
-  do "z"
-  io "w"
-} else {
-  do "8"
-}
-
-term "end""#
-        </textarea>
-    }
-}
 
 #[component]
 fn Errors(errors: ReadSignal<String>) -> impl IntoView {
@@ -81,7 +44,10 @@ fn main() {
 
     let fw_read = flowchart_read;
     mount_to(element_by_id("preview").unwrap(), move || {
-        Preview(PreviewProps { flowchart: fw_read , units})
+        Preview(PreviewProps {
+            flowchart: fw_read,
+            units,
+        })
     })
     .forget();
 }
