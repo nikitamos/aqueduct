@@ -29,13 +29,13 @@ jobs:
                 shared-key: "cargo-dependencies"
             - name: Install Trunk
               uses: jetli/trunk-action@v0.5.1
-            - run: cd caelus
             - name: Build the project
               run: trunk build --release
+              working-directory: ./caelus
             - name: Upload the artifact
               uses: actions/upload-pages-artifact@v3
               with:
-                path: dist/
+                path: caelus/dist/
     deploy:
         environment:
             name: github-pages
@@ -48,4 +48,4 @@ jobs:
               uses: actions/deploy-pages@v5
               id: deployment
               with:
-                path: site/
+                path: caelus/site/
