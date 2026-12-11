@@ -1,5 +1,4 @@
-name: "CI (lint & unit tests)"
-run-name: "Testing changes by ${{github.actor}}"
+name: "CI"
 on:
   push:
     branches: master
