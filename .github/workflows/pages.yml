@@ -23,15 +23,15 @@ jobs:
         steps:
             - name: Checkout
               uses: actions/checkout@v4
-            - name: Dependency caching
-              uses: Swatinem/rust-cache@v2
-              with:
-                shared-key: "cargo-dependencies"
             - name: Install Trunk
               uses: jetli/trunk-action@v0.5.1
             - name: Add WASM32 target 
               run: rustup target add wasm32-unknown-unknown
               id: add-wasm32
+            - name: Dependency caching
+              uses: Swatinem/rust-cache@v2
+              with:
+                shared-key: "cargo-dependencies"
             - name: Build the project
               run: trunk build --release
               working-directory: ./caelus
