@@ -4,7 +4,7 @@ use leptos::{logging::log, prelude::*};
 
 use crate::render::{DomArrow, DomBlock, FlowchartState};
 #[component]
-fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
+fn SvgDefinitions(units: ReadSignal<UnitConfig>) -> impl IntoView {
     let a = move || units.get().size_a;
     let b = move || units.get().size_b;
     let basic_thin = move || units.get().basic_thin;
@@ -22,15 +22,15 @@ fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
         <!-- Arrow tips -->
         <!-- TODO: scale with line -->
         <!-- Arrow conventions: We assume that unmodified arrow points leftwards          -->
-        <path id="tip-arrow" d="M 0 0.9 L 2.12 0 V 1.8 L 0 0.9" stroke="none" fill="black" />
+        <path id="tip-arrow" d="M 0 0.9 L 2.12 0 V 1.8 L 0 0.9" stroke="none" fill="var(--frontend-fwc, black)" />
         <symbol id="tip-dotted">
-            <circle r="1.06" cx="1.06" cy="1.06" fill="black" stroke="none" />
+            <circle r="1.06" cx="1.06" cy="1.06" fill="var(--frontend-fwc, black)" stroke="none" />
             <use href="#tip-arrow" transform="translate(2.12,0.16)" />
         </symbol>
 
         <!-- Blocks -->
         <symbol id="rect">
-            <rect width={b} height={a} stroke-width=basic_thin stroke="green" fill="transparent" transform=bias/>
+            <rect width={b} height={a} stroke-width=basic_thin stroke="var(--frontend-fwc, black)" fill="transparent" transform=bias/>
         </symbol>
         <symbol id="diamond">
             <path d=move || format!(
@@ -42,7 +42,7 @@ fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
                      hb=hb(),b=b(),a=a(),ha=ha())
                      stroke-width=basic_thin
                      transform=bias
-                     stroke="blue" fill="transparent"></path>
+                     stroke="var(--frontend-fwc, black)" fill="transparent"></path>
         </symbol>
         <symbol id="terminal">
             <path
@@ -55,7 +55,7 @@ fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
                 ", qa=qa(),b_qa=b_qa(),ha=ha())
                 stroke-width=basic_thin
                 transform=bias
-                stroke="yellow" fill="transparent" />
+                stroke="var(--frontend-fwc, black)" fill="transparent" />
         </symbol>
         <symbol id="io">
             <!-- 0.25a -->
@@ -69,7 +69,7 @@ fn SvgDefintions(units: ReadSignal<UnitConfig>) -> impl IntoView {
                 L {qa} 0
                 ",
                 qa=qa(),b=b(),a=a(),b_qa=b_qa())
-                stroke-width=basic_thin stroke="blue" fill="transparent" transform=bias/>
+                stroke-width=basic_thin stroke="var(--frontend-fwc, black)" fill="transparent" transform=bias/>
             </g>
         </symbol>
     </defs>}
@@ -87,20 +87,18 @@ pub fn Preview(
             flowchart.read().size().x,
             flowchart.read().size().y,
         ) xmlns="http://www.w3.org/2000/svg" id="flowchart-preview">
-        <SvgDefintions units/>
+        <SvgDefinitions units/>
 
-        <For
-            each=move || flowchart.read().blocks.clone()
-            key=|v|v.0
-            let((_, block))
-            >
-            <Block block/>
-        </For>
+        {move || flowchart.read().blocks.values()
+                .cloned()
+                .map(|block|
+                    Block(BlockProps { block })
+                ).collect_view()}
 
         {move || flowchart.read().arrows.iter()
-            .map(|arrow| view! {
-                <Arrow arrow units/>
-            }).collect_view()}
+            .map(|arrow|
+                Arrow(ArrowProps { arrow, units })
+            ).collect_view()}
 
     </svg>
     }
@@ -112,11 +110,11 @@ fn end_bias(tip: ArrowTip, rotation: f32) -> Vec2 {
         90.0 => Vec2::Y,
         180.0 => Vec2::NEG_X,
         270.0 => Vec2::NEG_Y,
-        _ => Vec2::ZERO
+        _ => Vec2::ZERO,
     }) * (match tip {
         ArrowTip::Line => 0.0,
         ArrowTip::Arrow => 2.05,
-        ArrowTip::DotArrow => 2.1+1.01,
+        ArrowTip::DotArrow => 2.1 + 1.01,
     })
 }
 
@@ -135,7 +133,7 @@ fn Arrow<'a>(
         midway,
         end,
         tip,
-        tip_rotation
+        tip_rotation,
     }: &'a DomArrow,
     units: ReadSignal<UnitConfig>,
 ) -> impl IntoView + use<> {
@@ -156,11 +154,11 @@ fn Arrow<'a>(
                 Some(m) => format!("M {} {} L {} {} L {} {}", begin.x, begin.y, m.x, m.y, line_end.x, line_end.y),
                 None => format!("M {} {} L {} {}", begin.x, begin.y, line_end.x, line_end.y),
             } stroke-width=units.get_untracked().basic_thin
-            stroke="aqua"
+            stroke="var(--frontend-fwc, black)"
             fill="none"
             />
             <Show
-                when=move || tip_name.is_some()>    
+                when=move || tip_name.is_some()>
                     <use
                         href=tip_name
                         // 0.9 is half-height of the arrow

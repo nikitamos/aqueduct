@@ -72,3 +72,6 @@
         --accent: var(--lavender);
     }
 }
+:root {
+    --frontend-fwc: var(--text);
+}
