@@ -36,12 +36,10 @@ jobs:
               id: pages
               uses: actions/configure-pages@v5
             - name: Build the project
-              run: trunk build --release
+              run: trunk build --release --dist ../_site --minify --public-url ${{steps.pages.outputs.base_url}}
               working-directory: ./caelus
             - name: Upload the artifact
               uses: actions/upload-pages-artifact@v3
-              with:
-                path: caelus/dist/
     deploy:
         environment:
             name: github-pages
@@ -53,5 +51,3 @@ jobs:
             - name: Deploy to Github Pages
               uses: actions/deploy-pages@v5
               id: deployment
-              with:
-                path: caelus/dist/
