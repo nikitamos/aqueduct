@@ -1,0 +1,25 @@
+name: "CI (lint & unit tests)"
+run-name: "Testing changes by ${{github.actor}}"
+on:
+  push:
+    branches: [ $default-branch ]
+  pull_request:
+    branches: [ $default-branch ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: dependency caching
+      uses: Swatinem/rust-cache@v2
+      with:
+        shared-key: "cargo-dependencies"
+    - name: Build
+      run: cargo build
+    - name: Tests
+      run: cargo test
