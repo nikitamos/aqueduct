@@ -335,7 +335,7 @@ mod tests {
         #[rstest]
         #[case(r#"if "cond" { do "x" }
                      term "end""#)]
-        #[case(r#"if "cond" { do "x" }  term "end""#)]
+        #[case(r#"if "cond" { do "x" } ; term "end""#)]
         fn statement_after_if(#[case] input: &str) {
             let statements = statement_sequence.parse(input).unwrap();
             assert_matches!(
