@@ -91,7 +91,7 @@ impl BlockShape {
         let (b, a) = (1.0 * SizeB, 1.0 * SizeA);
         match self {
             BlockShape::Rect => (b, a),
-            BlockShape::Terminal => (b, 0.5*SizeA),
+            BlockShape::Terminal => (b, 0.5 * SizeA),
             BlockShape::Parallelogram => (b, a),
             // Not specified
             BlockShape::ChamferedRectUp => (b, a),
@@ -100,7 +100,7 @@ impl BlockShape {
             BlockShape::Circle => (0.5 * SizeA, 0.5 * SizeA),
             BlockShape::Invisible => (LengthSpec::ZERO, LengthSpec::ZERO),
         }
-    }
+    } 
 }
 
 #[derive(Debug)]
@@ -307,15 +307,7 @@ fn add_node_with_cons<R: Renderer>(
     let block_id = renderer.add_block(
         node.location().into(),
         Block {
-            text: format!(
-                "{} ({} | {} | {}) at ({}; {})",
-                node.text(),
-                node.left(),
-                node.depth(),
-                node.right(),
-                node.location().x,
-                node.location().y
-            ),
+            text: node.text(),
             shape,
             id: node.id(),
         },

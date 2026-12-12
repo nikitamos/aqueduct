@@ -99,3 +99,26 @@ body {
 ::selection {
     background: color-mix(in srgb, transparent 80%, var(--overlay2) 20%)
 }
+@media print {
+    :root {
+        --frontend-fwc: black;
+    }
+
+    * {
+        visibility: hidden;
+    }
+
+
+    #flowchart-preview,
+    #flowchart-preview * {
+        visibility: visible;
+    }
+
+    #flowchart-preview {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: auto;
+    }
+}

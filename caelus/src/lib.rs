@@ -1,6 +1,7 @@
 pub mod editor;
 pub mod preview;
 pub mod render;
+pub mod export;
 pub mod tabs {
     use leptos::prelude::*;
 

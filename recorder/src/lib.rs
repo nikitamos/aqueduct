@@ -1,4 +1,4 @@
-use crate::rendering::{LengthSpec, LengthUnit, location::RelativeLocation};
+use crate::{nodes::NodeType, rendering::{LengthSpec, LengthUnit, location::RelativeLocation}};
 
 #[macro_export]
 /// # Partial update of struct

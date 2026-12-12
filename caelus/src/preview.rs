@@ -1,6 +1,9 @@
-use aqueduct::{UnitConfig, rendering::arrow::ArrowTip};
+use aqueduct::{
+    UnitConfig,
+    rendering::{BlockShape, LengthSpec, arrow::ArrowTip},
+};
 use glam::{Vec2, vec2};
-use leptos::{logging::log, prelude::*};
+use leptos::{html::div, logging::log, prelude::*};
 
 use crate::render::{DomArrow, DomBlock, FlowchartState};
 #[component]
@@ -92,7 +95,7 @@ pub fn Preview(
         {move || flowchart.read().blocks.values()
                 .cloned()
                 .map(|block|
-                    Block(BlockProps { block })
+                    Block(BlockProps { block, units })
                 ).collect_view()}
 
         {move || flowchart.read().arrows.iter()
@@ -169,8 +172,22 @@ fn Arrow<'a>(
     }
 }
 
+fn textbox_size(shape: BlockShape, units: ReadSignal<UnitConfig>) -> Vec2 {
+    let units = units.get();
+    match shape {
+        BlockShape::Rect => vec2(units.size_b, units.size_a),
+        BlockShape::Terminal => vec2(units.size_b - 0.5 * units.size_a, 0.5 * units.size_a),
+        BlockShape::Parallelogram => vec2(units.size_b - 0.5 * units.size_a, units.size_a),
+        BlockShape::ChamferedRectUp => todo!(),
+        BlockShape::ChamferedRectDown => todo!(),
+        BlockShape::Diamond => vec2(0.5 * units.size_b, 0.5 * units.size_a),
+        BlockShape::Circle => todo!(),
+        BlockShape::Invisible => Vec2::ZERO,
+    }
+}
+
 #[component]
-fn Block(block: DomBlock) -> Option<impl IntoView> {
+fn Block(block: DomBlock, units: ReadSignal<UnitConfig>) -> Option<impl IntoView> {
     let shape = match block.shape {
         aqueduct::rendering::BlockShape::Rect => "#rect",
         aqueduct::rendering::BlockShape::Terminal => "#terminal",
@@ -184,8 +201,13 @@ fn Block(block: DomBlock) -> Option<impl IntoView> {
             return None;
         }
     };
+    let text_size = textbox_size(block.shape, units);
+    let text_position = block.center_position - text_size / 2.0;
     let position = block.center_position - 0.5 * block.size;
     Some(view! {
-        <use href={shape} x={position.x} y={position.y} data-debug=block.text/>
+        <use href={shape} x={position.x} y={position.y}/>
+        <foreignObject x={text_position.x} y={text_position.y} width={text_size.x} height={text_size.y}>
+        {div().class("block-text").attr("xmlns", "http://www.w3.org/1999/xhtml").child(block.text).into_view()}
+        </foreignObject>
     })
 }

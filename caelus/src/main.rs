@@ -6,6 +6,7 @@ use aqueduct::UnitConfig;
 use aqueduct::nodes::Node;
 use aqueduct::rendering::render;
 use caelus::editor::Editor;
+use caelus::export::Export;
 use caelus::preview::Preview;
 use caelus::render::{FlowchartState, SvgDomRenderer};
 use caelus::tabs::{Tab, Tabs};
@@ -109,7 +110,7 @@ fn App() -> impl IntoView {
                 <Preview flowchart=flowchart_read units=units.read_only() />
             </Tab>
             <Tab slot name="Export">
-                "Not implemented: SVG, TikZ export"
+                <Export flowchart=unprocessed_flowchart units=units.read_only()/>
             </Tab>
         </Tabs>
         </div>
