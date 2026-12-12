@@ -21,6 +21,15 @@ fn SvgDefinitions(units: ReadSignal<UnitConfig>) -> impl IntoView {
     let bias = move || format!("translate({},{})", bias(), bias());
 
     view! {
+        <style> r#"
+            .block-text {
+                font-size: 2pt;
+                justify-content: center;
+                text-align: center;
+                align-items: center;
+                display: flex;
+            }"#
+        </style>
         <defs>
         <!-- Arrow tips -->
         <!-- TODO: scale with line -->

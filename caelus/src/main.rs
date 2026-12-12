@@ -30,44 +30,41 @@ where
 {
     let (error, set_error) = signal(None::<T::Err>);
     view! {
-        <input type="text" on:input:target=move |ev| {
-            match T::from_str(&ev.target().value()) {
-                Ok(v) => {
-                    set(v);
-                    *set_error.write() = None;
-                },
-                Err(e) => *set_error.write() = Some(e),
-            }
-        } value=format!("{}", get())/>
-        <Show
-            when=move || error.get().is_some()
-        >
-        <span class="error">{move || error.read().as_ref().map(T::Err::to_string)}</span>
-        </Show>
+        <div class="validated-input">
+            <input type="text" on:input:target=move |ev| {
+                match T::from_str(&ev.target().value()) {
+                    Ok(v) => {
+                        set(v);
+                        *set_error.write() = None;
+                    },
+                    Err(e) => *set_error.write() = Some(e),
+                }
+            } value=format!("{}", get())/>
+            <Show
+                when=move || error.get().is_some()
+            >
+            <span class="error">{move || error.read().as_ref().map(T::Err::to_string)}</span>
+            </Show>
+        </div>
     }
 }
 
 #[component]
 fn Units(units: RwSignal<UnitConfig>) -> impl IntoView {
     view! {
-        <div>
-        Size A:
-        <ValidatedInput get=move || units.get_untracked().size_a set=move |x| units.write().size_a = x/>
-        <br/>
-        Size B:
-        <ValidatedInput get=move || units.get().size_b set=move |x| units.write().size_b = x/>
-        <br/>
-        Horizontal distance:
-        <ValidatedInput get=move || units.get().horizontal_distance set=move |x| units.write().horizontal_distance = x/>
-        <br/>
-        Vertical distance:
-        <ValidatedInput get=move || units.get().vertical_distance set=move |x| units.write().vertical_distance = x/>
-        <br/>
-        Arrow offset:
-        <ValidatedInput get=move || units.get().arrow_offset set=move |x| units.write().arrow_offset = x/>
-        <br/>
-        Line width:
-        <ValidatedInput get=move || units.get().basic_thin set=move |x| units.write().basic_thin = x/>
+        <div id="units">
+            "Size A"
+            <ValidatedInput get=move || units.get_untracked().size_a set=move |x| units.write().size_a = x/>
+            "Size B"
+            <ValidatedInput get=move || units.get().size_b set=move |x| units.write().size_b = x/>
+            "Horizontal distance"
+            <ValidatedInput get=move || units.get().horizontal_distance set=move |x| units.write().horizontal_distance = x/>
+            "Vertical distance"
+            <ValidatedInput get=move || units.get().vertical_distance set=move |x| units.write().vertical_distance = x/>
+            "Arrow offset"
+            <ValidatedInput get=move || units.get().arrow_offset set=move |x| units.write().arrow_offset = x/>
+            "Line width"
+            <ValidatedInput get=move || units.get().basic_thin set=move |x| units.write().basic_thin = x/>
         </div>
     }
 }

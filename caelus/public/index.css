@@ -33,14 +33,74 @@ body {
     color: var(--red);
 }
 
+#units {
+    padding: 4px;
+    display: grid;
+    grid-template-columns: auto auto;
+    row-gap: 4px;
+    column-gap: 1.6rem;
+    grid-auto-rows: min-content;
+    background-color: var(--mantle);
+}
 .error {
     color: var(--red);
+}
+.validated-input input {
+    max-height: 1.15rem;
+}
+
+.validated-input .error {
+    margin-left: 12px;
+}
+
+.validated-input>input:has(+ .error) {
+    border-color: var(--red);
+    color: var(--flamingo);
 }
 
 #preview svg {
     background-color: var(--mantle);
 }
 
+#preview #export {
+    background-color: var(--mantle);
+    display: grid;
+    grid-template-columns: auto auto;
+    margin: 4px;
+    padding-left: auto;
+    padding-right: auto;
+    gap: 6px;
+}
+
+input,
+button {
+    background-color: var(--surface0);
+    border: 2px solid var(--overlay2);
+    border-radius: 4px;
+}
+
+input:invalid {
+    border-color: var(--red);
+}
+
+input:focus,
+button:focus {
+    border: 2px solid var(--accent);
+    outline: none;
+}
+
+button:hover,
+input[type="button"] input[type="submit"] input[type="reset"] {
+    background-color: var(--surface1);
+}
+
+.export-input {
+    grid-column: span 2;
+}
+
+.export-button {
+    grid-column: span 1;
+}
 #editor {
     display: grid;
     grid-template-rows: 1fr;
