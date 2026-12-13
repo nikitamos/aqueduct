@@ -1,5 +1,6 @@
 use std::io::Write;
 
+use crate::UnitConfig;
 use crate::nodes::NodeId;
 use crate::rendering::LengthUnit::{NodeDistanceX, NodeDistanceY};
 use crate::rendering::arrow::{Arrow, ArrowCheckpoint, ArrowShape, ArrowTip};
@@ -28,6 +29,58 @@ impl BlockLatexExt for Block {
 
 static PROLOGUE: &str = include_str!("tex_prologue.tex.in");
 static EPILOGUE: &str = include_str!("tex_epilogue.tex.in");
+
+fn mm(value: f32) -> String {
+    format!("{value}mm")
+}
+
+/// Renders the LaTeX preamble with the user-provided unit configuration.
+///
+/// The `.tex.in` template contains the default values from [`UnitConfig`];
+/// they are substituted here so that exporting to LaTeX respects the same
+/// parameters as the on-screen SVG preview.
+fn configured_prologue(units: &UnitConfig) -> String {
+    let aspect = if units.size_b > 0.0 {
+        units.size_a / units.size_b
+    } else {
+        1.0
+    };
+    PROLOGUE
+        .replace(
+            r"\setlength{\sizea}{20mm}",
+            &format!(r"\setlength{{\sizea}}{{{}}}", mm(units.size_a)),
+        )
+        .replace(
+            r"\setlength{\sizeb}{1.5\sizea}",
+            &format!(r"\setlength{{\sizeb}}{{{}}}", mm(units.size_b)),
+        )
+        .replace(
+            r"\setlength{\nodedistance}{1.5\sizea}",
+            &format!(
+                r"\setlength{{\nodedistance}}{{{}}}",
+                mm(units.vertical_distance)
+            ),
+        )
+        .replace(
+            r"\setlength{\wnodedistance}{1.6\nodedistance}",
+            &format!(
+                r"\setlength{{\wnodedistance}}{{{}}}",
+                mm(units.horizontal_distance)
+            ),
+        )
+        .replace(
+            r"\setlength{\aroft}{2mm}",
+            &format!(r"\setlength{{\aroft}}{{{}}}", mm(units.arrow_offset)),
+        )
+        .replace(
+            r"\newcommand{\basicthin}{0.4mm}",
+            &format!(r"\newcommand{{\basicthin}}{{{}}}", mm(units.basic_thin)),
+        )
+        .replace(
+            r"\newcommand{\atob}{2}",
+            &format!(r"\newcommand{{\atob}}{{{aspect}}}"),
+        )
+}
 
 pub struct LaTeXLocation(location::Location<u64>);
 impl From<location::Location<u64>> for LaTeXLocation {
@@ -167,8 +220,13 @@ impl<W: Write> LaTeXRenderer<W> {
     fn close_options_and_finalize(&mut self, block: Block) -> std::io::Result<()> {
         writeln!(self.out_stream, "] {{{}}};", block.text)
     }
-    pub fn open(mut out_stream: W) -> Self {
-        writeln!(out_stream, "{PROLOGUE}");
+    pub fn open(out_stream: W) -> Self {
+        Self::open_with_units(out_stream, &UnitConfig::default())
+    }
+
+    /// Opens a renderer using the given drawing parameters.
+    pub fn open_with_units(mut out_stream: W, units: &UnitConfig) -> Self {
+        let _ = writeln!(out_stream, "{}", configured_prologue(units));
         Self {
             last_id: u64::MAX,
             out_stream,
@@ -227,3 +285,336 @@ impl<W: Write> LaTeXRenderer<W> {
 }
 
 mod render_impl {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rendering::BlockShape;
+    use crate::rendering::arrow::{Arrow, ArrowCheckpoint, ArrowShape, ArrowTip};
+    use crate::rendering::location::{Location, Port, RelativeLocation};
+
+    fn render_with(
+        units: Option<&UnitConfig>,
+        build: impl FnOnce(&mut LaTeXRenderer<&mut Vec<u8>>),
+    ) -> String {
+        let mut buffer = Vec::new();
+        {
+            let mut renderer = match units {
+                Some(units) => LaTeXRenderer::open_with_units(&mut buffer, units),
+                None => LaTeXRenderer::open(&mut buffer),
+            };
+            build(&mut renderer);
+        }
+        String::from_utf8(buffer).expect("LaTeX output must be valid UTF-8")
+    }
+
+    fn block(id: u64, shape: BlockShape) -> Block {
+        Block {
+            text: format!("node {id}"),
+            shape,
+            id,
+        }
+    }
+
+    #[test]
+    fn prologue_contains_document_and_tikz_environment() {
+        // Act
+        let output = render_with(None, |_| {});
+
+        // Assert
+        assert!(output.contains(r"\documentclass"));
+        assert!(output.contains(r"\begin{tikzpicture}"));
+        assert!(output.contains(r"\end{tikzpicture}"));
+        assert!(output.contains(r"\end{document}"));
+    }
+
+    #[test]
+    fn custom_units_are_written_to_preamble() {
+        // Arrange
+        let units = UnitConfig {
+            size_a: 15.0,
+            size_b: 25.0,
+            horizontal_distance: 40.0,
+            vertical_distance: 35.0,
+            arrow_offset: 3.5,
+            basic_thin: 0.7,
+        };
+
+        // Act
+        let output = render_with(Some(&units), |_| {});
+
+        // Assert
+        assert!(output.contains(r"\setlength{\sizea}{15mm}"));
+        assert!(output.contains(r"\setlength{\sizeb}{25mm}"));
+        assert!(output.contains(r"\setlength{\nodedistance}{35mm}"));
+        assert!(output.contains(r"\setlength{\wnodedistance}{40mm}"));
+        assert!(output.contains(r"\setlength{\aroft}{3.5mm}"));
+        assert!(output.contains(r"\newcommand{\basicthin}{0.7mm}"));
+        assert!(output.contains(r"\newcommand{\atob}{0.6}"));
+    }
+
+    #[test]
+    fn zero_sized_b_does_not_produce_infinite_aspect() {
+        // Arrange
+        let units = UnitConfig {
+            size_b: 0.0,
+            ..UnitConfig::default()
+        };
+
+        // Act
+        let output = render_with(Some(&units), |_| {});
+
+        // Assert
+        assert!(output.contains(r"\newcommand{\atob}{1}"));
+    }
+
+    #[test]
+    fn shape_names_match_latex_styles() {
+        // Arrange
+        let cases = [
+            (BlockShape::Rect, "instr"),
+            (BlockShape::Terminal, "term"),
+            (BlockShape::Parallelogram, "io"),
+            (BlockShape::ChamferedRectUp, "loopbeg"),
+            (BlockShape::ChamferedRectDown, "loopend"),
+            (BlockShape::Diamond, "decision"),
+            (BlockShape::Circle, ""),
+            (BlockShape::Invisible, ""),
+        ];
+
+        // Act / Assert
+        for (shape, expected) in cases {
+            assert_eq!(block(1, shape).shape_name(), expected);
+        }
+    }
+
+    #[test]
+    fn tip_and_shape_representations_cover_all_variants() {
+        // Act / Assert
+        assert_eq!(tip_repr(ArrowTip::Line), "line");
+        assert_eq!(tip_repr(ArrowTip::Arrow), "arrow");
+        assert_eq!(tip_repr(ArrowTip::DotArrow), "dothead");
+        assert_eq!(shape_repr(ArrowShape::Straight), "--");
+        assert_eq!(shape_repr(ArrowShape::HorizontalVertical), "-|");
+        assert_eq!(shape_repr(ArrowShape::VerticalHorizontal), "|-");
+    }
+
+    #[test]
+    fn unit_to_tex_returns_expected_macros() {
+        // Act / Assert
+        assert_eq!(LaTeXLocation::unit_to_tex(NodeDistanceX), r"\wnodedistance");
+        assert_eq!(LaTeXLocation::unit_to_tex(NodeDistanceY), r"\nodedistance");
+        assert_eq!(LaTeXLocation::unit_to_tex(NOT_USED_UNIT), r"\sizea");
+        assert_eq!(LaTeXLocation::unit_to_tex(LengthUnit::SizeB), r"\sizeb");
+        assert_eq!(LaTeXLocation::unit_to_tex(LengthUnit::ArrowOffset), r"\aroft");
+    }
+
+    const NOT_USED_UNIT: LengthUnit = LengthUnit::SizeA;
+
+    #[test]
+    fn display_length_writes_measure_and_macro() {
+        // Arrange
+        let mut buffer = Vec::new();
+
+        // Act
+        LaTeXLocation::display_length(2.5 * LengthUnit::SizeB, &mut buffer).unwrap();
+
+        // Assert
+        assert_eq!(String::from_utf8(buffer).unwrap(), r"2.5\sizeb");
+    }
+
+    #[test]
+    fn write_relative_handles_vertical_and_horizontal_offsets() {
+        // Arrange
+        let vertical = Location::Relative {
+            node: 7,
+            loc: RelativeLocation::above(2.0),
+            port: Port::North,
+        };
+        let horizontal = Location::Relative {
+            node: 8,
+            loc: RelativeLocation::right(1.0),
+            port: Port::East,
+        };
+        let both = Location::Relative {
+            node: 9,
+            loc: RelativeLocation::new(1.0 * LengthUnit::SizeA, 2.0 * LengthUnit::SizeB),
+            port: Port::South,
+        };
+        let neither = Location::Relative {
+            node: 10,
+            loc: RelativeLocation::new(LengthSpec::ZERO, LengthSpec::ZERO),
+            port: Port::West,
+        };
+
+        // Act / Assert
+        let mut output = Vec::new();
+        LaTeXLocation::write_relative(vertical, &mut output).unwrap();
+        assert_eq!(String::from_utf8(output).unwrap(), "above=2\\nodedistance of n7.north,");
+
+        let mut output = Vec::new();
+        LaTeXLocation::write_relative(horizontal, &mut output).unwrap();
+        assert_eq!(String::from_utf8(output).unwrap(), "right=1\\wnodedistance of n8.east,");
+
+        let mut output = Vec::new();
+        LaTeXLocation::write_relative(both, &mut output).unwrap();
+        let text = String::from_utf8(output).unwrap();
+        assert!(text.contains("above=2\\sizeb of n9.south"));
+        assert!(text.contains("right=1\\sizea of n9.south"));
+
+        let mut output = Vec::new();
+        LaTeXLocation::write_relative(neither, &mut output).unwrap();
+        assert!(String::from_utf8(output).unwrap().is_empty());
+    }
+
+    #[test]
+    fn append_port_covers_all_ports() {
+        // Arrange
+        let ports = [
+            (Port::Node, ""),
+            (Port::Center, ".center"),
+            (Port::North, ".north"),
+            (Port::East, ".east"),
+            (Port::South, ".south"),
+            (Port::West, ".west"),
+        ];
+
+        // Act / Assert
+        for (port, expected) in ports {
+            let mut output = Vec::new();
+            append_port(&mut output, port).unwrap();
+            assert_eq!(String::from_utf8(output).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn write_grid_formats_tikz_coordinates() {
+        // Arrange
+        let grid = Location::Grid { x: 2.0, y: 3.0 };
+        let mut output = Vec::new();
+
+        // Act
+        LaTeXLocation::write_grid(grid, &mut output).unwrap();
+
+        // Assert
+        assert_eq!(
+            String::from_utf8(output).unwrap(),
+            r"at (2\wnodedistance, -3\nodedistance)"
+        );
+    }
+
+    #[test]
+    fn add_block_writes_grid_located_node() {
+        // Act
+        let output = render_with(None, |renderer| {
+            renderer
+                .add_block(
+                    Location::Grid { x: 1.0, y: 2.0 },
+                    block(42, BlockShape::Rect),
+                )
+                .unwrap();
+        });
+
+        // Assert
+        assert!(output.contains(r"\node (n42) at (1\wnodedistance, -2\nodedistance)"));
+        assert!(output.contains(r"[instr,] {node 42};"));
+    }
+
+    #[test]
+    fn add_block_writes_relative_node_with_options() {
+        // Arrange
+        let location = Location::Relative {
+            node: 1,
+            loc: RelativeLocation::above(2.0),
+            port: Port::North,
+        };
+
+        // Act
+        let output = render_with(None, |renderer| {
+            let _ = renderer
+                .add_block(location, block(2, BlockShape::Diamond))
+                .unwrap();
+        });
+
+        // Assert
+        assert!(
+            output.contains(r"\node (n2)  [decision,above=2\nodedistance of n1.north,]"),
+            "unexpected output:\n{output}"
+        );
+    }
+
+    #[test]
+    fn add_arrow_writes_tikz_path() {
+        // Act
+        let output = render_with(None, |renderer| {
+            renderer
+                .add_arrow(Arrow {
+                    tip: ArrowTip::DotArrow,
+                    shape: ArrowShape::VerticalHorizontal,
+                    origin: ArrowCheckpoint::Block(1),
+                    destination: ArrowCheckpoint::Block(2),
+                })
+                .unwrap();
+        });
+
+        // Assert
+        assert!(output.contains(r"\draw [dothead] (n1) |- (n2);"));
+    }
+
+    #[test]
+    fn location_checkpoint_creates_invisible_node() {
+        // Arrange
+        let location = Location::Relative {
+            node: 1,
+            loc: RelativeLocation::above_len(1.0, LengthUnit::ArrowOffset),
+            port: Port::North,
+        };
+
+        // Act
+        let output = render_with(None, |renderer| {
+            renderer
+                .add_arrow(Arrow {
+                    tip: ArrowTip::Line,
+                    shape: ArrowShape::Straight,
+                    origin: ArrowCheckpoint::Location(location),
+                    destination: ArrowCheckpoint::Block(1),
+                })
+                .unwrap();
+        });
+
+        // Assert
+        assert!(output.contains("(n18446744073709551614.center)"));
+        assert!(output.contains(r"[,"));
+    }
+
+    #[test]
+    fn checkpoint_ids_are_allocated_downwards() {
+        // Arrange
+        let mut buffer = Vec::new();
+        let mut renderer = LaTeXRenderer::open(&mut buffer);
+
+        // Act
+        let first = renderer.new_id();
+        let second = renderer.new_id();
+
+        // Assert
+        assert_eq!(first, u64::MAX - 1);
+        assert_eq!(second, u64::MAX - 2);
+    }
+
+    #[test]
+    fn prepare_checkpoint_returns_block_id_without_new_node() {
+        // Arrange
+        let mut buffer = Vec::new();
+        let mut renderer = LaTeXRenderer::open(&mut buffer);
+
+        // Act
+        let (id, port) = renderer
+            .prepare_checkpoint(ArrowCheckpoint::Block(17))
+            .unwrap();
+
+        // Assert
+        assert_eq!(id, 17);
+        assert_eq!(port, "");
+    }
+}

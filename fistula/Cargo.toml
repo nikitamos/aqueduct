@@ -9,3 +9,4 @@ winnow = "1.0.5"
 
 [dev-dependencies]
 rstest = "0.29.0"
+tempfile = "3"

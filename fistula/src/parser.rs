@@ -1,10 +1,10 @@
-use std::borrow::Cow;
+use std::{borrow::Cow, fmt::Display};
 
 use winnow::{
     ModalResult, Parser,
     ascii::{line_ending, multispace0, multispace1, space0, space1},
     combinator::*,
-    error::{ContextError, ErrMode, ParseError, StrContext, StrContextValue},
+    error::{ContextError, ErrMode, ParseError as WinnowParseError, StrContext, StrContextValue},
     stream::{Accumulate, AsChar},
     token::{none_of, take_till},
 };
@@ -133,252 +133,105 @@ fn block<'s>(input: &mut &'s str) -> ModalResult<Block<'s>> {
     .parse_next(input)
 }
 
-pub fn parse_string<'s>(input: &'s str) -> Result<AstNode<'s>, ParseError<&'s str, ContextError>> {
+/// Human-readable parse error with 1-based line and column information.
+///
+/// Unlike [`winnow`]'s default `Display` implementation, this type always
+/// reports the position, including for single-line inputs and errors at the
+/// end of the input. It also never produces an empty description.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParseError<'s> {
+    input: &'s str,
+    offset: usize,
+    message: String,
+}
+
+impl<'s> ParseError<'s> {
+    /// Source text that was being parsed.
+    pub fn input(&self) -> &'s str {
+        self.input
+    }
+
+    /// Byte offset at which parsing failed.
+    pub fn offset(&self) -> usize {
+        self.offset
+    }
+
+    /// Human-readable description of the error.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// 1-based line and column of the error.
+    pub fn line_col(&self) -> (usize, usize) {
+        let offset = self.offset.min(self.input.len());
+        let mut line = 1;
+        let mut column = 1;
+        for (index, ch) in self.input.char_indices() {
+            if index >= offset {
+                break;
+            }
+            if ch == '\n' {
+                line += 1;
+                column = 1;
+            } else {
+                column += 1;
+            }
+        }
+        (line, column)
+    }
+
+    fn source_line(&self) -> &'s str {
+        let (line, _) = self.line_col();
+        self.input.lines().nth(line - 1).unwrap_or("")
+    }
+}
+
+impl Display for ParseError<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (line, column) = self.line_col();
+        let line_number_width = line.to_string().len();
+        let line_text = self.source_line();
+
+        writeln!(f, "parse error at line {line}, column {column}")?;
+        writeln!(f, "{:>line_number_width$} |", "")?;
+        writeln!(f, "{line} | {line_text}")?;
+        write!(
+            f,
+            "{:>line_number_width$} | {:>column$}^\n{}",
+            "",
+            "",
+            self.message,
+            column = column.saturating_sub(1)
+        )
+    }
+}
+
+impl std::error::Error for ParseError<'_> {}
+
+impl<'s> From<WinnowParseError<&'s str, ContextError>> for ParseError<'s> {
+    fn from(error: WinnowParseError<&'s str, ContextError>) -> Self {
+        let message = error.inner().to_string();
+        let message = if message.trim().is_empty() {
+            "unexpected input; expected a statement (`do`, `io`, `term` or `if`)".to_string()
+        } else {
+            message
+        };
+        Self {
+            input: error.input(),
+            offset: error.offset(),
+            message,
+        }
+    }
+}
+
+/// Parses a flowchart source text into an AST.
+pub fn parse_string<'s>(input: &'s str) -> Result<AstNode<'s>, ParseError<'s>> {
     delimited(multispace0, statement_sequence, multispace0)
         .parse(input)
         .map(|s| AstNode::Block(Block { statements: s }))
+        .map_err(ParseError::from)
 }
 
 // #[cfg(false)]
 #[cfg(test)]
-mod tests {
-    use rstest::rstest;
-    use winnow::Parser;
-
-    mod literal {
-        use winnow::Parser;
-
-        use crate::parser::string_literal;
-
-        #[test]
-        fn empty() {
-            let s = string_literal.parse(&mut r#""""#).unwrap();
-            assert_eq!(s.as_ref(), "");
-        }
-
-        #[test]
-        fn not_empty() {
-            let s = string_literal.parse(r#""fistula""#).unwrap();
-            assert_eq!(s.as_ref(), "fistula");
-        }
-    }
-
-    mod statement {
-        use std::assert_matches;
-
-        use crate::{
-            ast::{Statement, StatementKind, StringLiteral},
-            parser::{statement, statement_delimiter, statement_sequence, statement_tail},
-        };
-        use rstest::rstest;
-        use winnow::Parser;
-
-        #[test]
-        fn tail_parses_string_literal() {
-            let name = statement_tail(StatementKind::Io)
-                .parse("\"Input your name\"")
-                .unwrap();
-            assert_eq!(name.action.as_ref(), "Input your name");
-        }
-
-        #[rstest]
-        #[case("io", StatementKind::Io)]
-        #[case("do", StatementKind::Process)]
-        #[case("term", StatementKind::Terminal)]
-        fn simple(#[case] typ: &str, #[case] expect_kind: StatementKind) {
-            let stmt = format!("{} \"tree\"", typ);
-            let mut statement_ref = stmt.as_str();
-
-            let parsed = statement.parse(&mut statement_ref).expect(&stmt);
-
-            assert_eq!(parsed.kind, expect_kind);
-            assert_eq!(parsed.action.as_ref(), "tree");
-        }
-
-        mod decision {
-            use crate::ast::Block;
-            use crate::ast::Statement;
-            use crate::ast::StatementKind;
-            use crate::ast::StatementKind::If;
-            use crate::ast::StringLiteral;
-            use crate::parser::statement;
-            use rstest::fixture;
-            use rstest::rstest;
-            use winnow::Parser;
-
-            #[fixture]
-            fn true_block() -> Box<Block<'static>> {
-                Box::new(crate::ast::Block {
-                    statements: vec![Statement {
-                        kind: StatementKind::Process,
-                        action: StringLiteral::borrowed("/summon creeper"),
-                        aborts: false,
-                    }],
-                })
-            }
-
-            #[fixture]
-            fn false_block() -> Box<Block<'static>> {
-                Box::new(Block {
-                    statements: vec![Statement {
-                        kind: StatementKind::Process,
-                        action: StringLiteral::borrowed("/summon warden"),
-                        aborts: false,
-                    }],
-                })
-            }
-
-            #[rstest]
-            fn r#if(true_block: Box<Block<'static>>) {
-                let stmt = r#"if "boring" {do "/summon creeper" }"#;
-                let parsed = statement.parse(stmt).expect("must be if statement");
-
-                assert_eq!(
-                    parsed,
-                    Statement {
-                        kind: StatementKind::If(true_block),
-                        action: StringLiteral::borrowed("boring"),
-                        aborts: false
-                    }
-                );
-            }
-
-            #[rstest]
-            fn ifelse(true_block: Box<Block<'static>>, false_block: Box<Block<'static>>) {
-                let stmt = r#"if "boring" {do "/summon creeper" } else {do "/summon warden" }"#;
-                let parsed = statement.parse(stmt).expect("must be if statement");
-
-                assert_eq!(
-                    parsed,
-                    Statement {
-                        kind: StatementKind::IfElse(true_block, false_block),
-                        action: StringLiteral::borrowed("boring"),
-                        aborts: false
-                    }
-                );
-            }
-        }
-
-        #[rstest]
-        #[case(";")]
-        #[case("; ")]
-        #[case(" ;")]
-        #[case(" \t; ")]
-        #[case("\n")]
-        #[case(" \n")]
-        #[case("\r\n  ")]
-        #[case(" \n\t")]
-        fn delimiters(#[case] mut delimiter: &str) {
-            statement_delimiter
-                .parse(&mut delimiter)
-                .expect(&format!("{:?} must be a delimiter", delimiter));
-        }
-
-        #[rstest]
-        #[case("dd")]
-        #[case(" ")]
-        #[case("\t")]
-        #[case("")]
-        fn not_delimiters(#[case] mut not_delimiter: &str) {
-            statement_delimiter
-                .parse(&mut not_delimiter)
-                .expect_err(&format!("{:?} must not be a delimiter", not_delimiter));
-        }
-
-        #[rstest]
-        #[case(r#"io "Hi""#, 1)]
-        #[case(r#"io "Hi"; term "end""#, 2)]
-        #[case(
-            r#"
-            io "Hi";
-            do "crunch numbers"
-            term "end"
-            "#,
-            3
-        )]
-        #[case("", 0)]
-        fn sequence_count(#[case] input: &str, #[case] expected_count: usize) {
-            let count = statement_sequence
-                .parse(input)
-                .expect(&format!("{:#?} must be statement sequence", input))
-                .len();
-            assert_eq!(count, expected_count);
-        }
-
-        // TODO: fixtures
-        #[rstest]
-        #[case(r#"term "42""#, &["42"])]
-        #[case(r#"io "1"; do "2""#, &["1", "2"])]
-        #[case(r#"io "5"; do "32" ; term "Abyrvalg""#, &["5", "32", "Abyrvalg"])]
-        fn sequence_strings(#[case] input: &str, #[case] expected_values: &[&str]) {
-            let statements = statement_sequence.parse(input).unwrap();
-            for (i, (actual, expected)) in statements.into_iter().zip(expected_values).enumerate() {
-                assert_eq!(
-                    actual.action.as_ref(),
-                    *expected,
-                    "statement #{i} has wrong action"
-                );
-            }
-        }
-
-        #[rstest]
-        #[case(r#"term "42""#, &[StatementKind::Terminal])]
-        #[case(r#"io "1"; do "2""#, &[StatementKind::Io, StatementKind::Process])]
-        #[case(r#"io "5"; do "32"; term "Abyrvalg""#, &[StatementKind::Io, StatementKind::Process, StatementKind::Terminal])]
-        fn sequence_types(#[case] input: &str, #[case] expected_values: &[StatementKind]) {
-            let statements = statement_sequence.parse(input).unwrap();
-            for (i, (actual, expected)) in statements.into_iter().zip(expected_values).enumerate() {
-                assert_eq!(actual.kind, *expected, "statement #{i} has wrong kind");
-            }
-        }
-
-        #[rstest]
-        #[case(r#"if "cond" { do "x" }
-                     term "end""#)]
-        #[case(r#"if "cond" { do "x" } ; term "end""#)]
-        fn statement_after_if(#[case] input: &str) {
-            let statements = statement_sequence.parse(input).unwrap();
-            assert_matches!(
-                statements[0],
-                Statement {
-                    kind: StatementKind::If(_),
-                    ..
-                }
-            );
-            assert_matches!(
-                statements[1],
-                Statement {
-                    kind: StatementKind::Terminal,
-                    ..
-                }
-            );
-        }
-    }
-    #[rstest]
-    #[case("{ ; }", 0)]
-    #[case("{  }", 0)]
-    #[case(
-        r#"{ term "13"
-        }"#,
-        1
-    )]
-    #[case(
-        r#"{ term "start";
-            io "user name" }"#,
-        2
-    )]
-    #[case(
-        r#"{
-            term "start"
-            io "thine name"
-            do "nothing"
-        }"#,
-        3
-    )]
-    fn block(#[case] input: &str, #[case] expected_count: usize) {
-        let block = super::block
-            .parse(input)
-            .expect(&format!("{input:?} must be block"));
-        assert_eq!(block.statements.len(), expected_count);
-    }
-}
+mod tests;

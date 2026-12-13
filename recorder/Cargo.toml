@@ -3,4 +3,8 @@ name = "aqueduct"
 version = "0.1.0"
 edition = "2024"
 
+[dev-dependencies]
+rstest = "0.29.0"
+tempfile = "3"
+
 [dependencies]

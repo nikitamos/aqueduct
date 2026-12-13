@@ -49,3 +49,19 @@ cargo build
 Для сборки фронтэнда `caelus` необходимо иметь на машине Trunk.
 Запуск осуществляется командой `trunk serve`,
 сборка --- `trunk build`.
+
+## Тестирование с проверкой покрытия
+Для тестирования с проверкой покрытия необходимо иметь `cargo-llvm-cov`
+(`cargo install cargo-llvm-cov`).
+При запуске
+```
+cargo llvm-cov --coverage-watermark=70,50
+```
+в консоль выводится информация о покрытии. Используя команду
+```
+cargo llvm-cov --html --coverage-watermark=70,50
+```
+можно получить информацию в формате html, которая будет записана
+в target/llvm-cov/html/index.html.
+
+

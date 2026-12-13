@@ -24,6 +24,16 @@ pub struct DecisionNode {
 }
 
 impl DecisionNode {
+    /// Left (true) branch of the decision.
+    pub fn left(&self) -> Option<Rc<Node>> {
+        self.l.clone()
+    }
+
+    /// Right (false) branch of the decision.
+    pub fn right(&self) -> Option<Rc<Node>> {
+        self.r.clone()
+    }
+
     /// Dimensions of the left branch subtree
     #[inline(always)]
     pub fn left_dimensions(&self) -> Option<TreeDimensions> {
@@ -430,11 +440,25 @@ impl Node {
             | NodeType::Decision(DecisionNode {
                 next: Some(next), ..
             }) => Rc::clone(next).dangling_nodes(),
-            NodeType::Decision(DecisionNode { l, r, next: _ }) => {
-                Box::new(Box::new(std::iter::chain(
-                    l.clone().into_iter().flat_map(|x| x.dangling_nodes()),
-                    r.clone().into_iter().flat_map(|x| x.dangling_nodes()),
-                )))
+            NodeType::Decision(DecisionNode { l, r, next: None }) => {
+                // An empty branch is an implicit pass-through, therefore the
+                // decision itself is a dangling end of that branch. Without
+                // this, a decision with two empty branches at the end of an
+                // outer branch would not be connected to the merge point.
+                let mut dangling = Vec::new();
+                match l {
+                    Some(branch) => dangling.extend(Rc::clone(branch).dangling_nodes()),
+                    None => dangling.push(Rc::clone(&self)),
+                }
+                match r {
+                    Some(branch) => dangling.extend(Rc::clone(branch).dangling_nodes()),
+                    None => {
+                        if dangling.first().is_none_or(|node| node.id() != self.id()) {
+                            dangling.push(Rc::clone(&self));
+                        }
+                    }
+                }
+                Box::new(dangling.into_iter())
             }
             NodeType::Jump { .. } => Box::new(std::iter::empty()),
             NodeType::PreconditionLoop(_loop_node) => todo!(),
@@ -455,12 +479,15 @@ impl Node {
     ) -> TreeDimensions {
         let left_dims = decision.l.as_deref().map(|x| x.update_subtree_dimensions());
         let right_dims = decision.r.as_deref().map(|x| x.update_subtree_dimensions());
-        // Reconcile node must be inserted.
-        // Maximum of branch depths plus the decision node itself
-        let proper_depth = i32::max(
+        // The decision itself occupies one row above its branches. Omitting
+        // this row made nested decisions report a subtree one row shorter than
+        // it really is, which in turn placed the outer continuation on top of
+        // the inner one.
+        let branch_depth = i32::max(
             left_dims.map_or(0, TreeDimensions::depth),
             right_dims.map_or(0, TreeDimensions::depth),
         );
+        let own_depth = branch_depth + 1;
 
         let left = left_dims.map_or(0, TreeDimensions::width);
         let right = right_dims.map_or(1, TreeDimensions::width);
@@ -468,10 +495,10 @@ impl Node {
         let next_dims = decision
             .next
             .as_deref()
-            .map_or(TreeDimensions(0, 0, 1), |x| {
+            .map_or(TreeDimensions::default(), |x| {
                 Self::update_subtree_dimensions(x)
             });
-        TreeDimensions(left, right, proper_depth).stack(next_dims)
+        TreeDimensions(left, right, own_depth).stack(next_dims)
     }
     fn update_loop_dimension(cycle: &LoopNode) -> TreeDimensions {
         match cycle.style {
@@ -483,5 +510,371 @@ impl Node {
                 TreeDimensions(0, 1 + body_dimension.width(), body_dimension.depth() + 1)
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn terminal(text: &str) -> Rc<Node> {
+        Node::new(text.to_string(), NodeType::Terminal(None))
+    }
+
+    fn process(text: &str) -> Rc<Node> {
+        Node::new(text.to_string(), NodeType::Process(None))
+    }
+
+    fn decision(
+        text: &str,
+        left: Option<Rc<Node>>,
+        right: Option<Rc<Node>>,
+        next: Option<Rc<Node>>,
+    ) -> Rc<Node> {
+        Node::new(
+            text.to_string(),
+            NodeType::Decision(DecisionNode {
+                l: left,
+                r: right,
+                next,
+            }),
+        )
+    }
+
+    #[test]
+    fn node_ids_are_unique_and_text_is_preserved() {
+        // Arrange / Act
+        let first = process("first");
+        let second = process("second");
+
+        // Assert
+        assert_ne!(first.id(), second.id());
+        assert_eq!(first.text(), "first");
+        assert_eq!(second.text(), "second");
+    }
+
+    #[test]
+    fn tree_dimensions_accessors_and_stack() {
+        // Arrange
+        let mut dimensions = TreeDimensions(1, 2, 3);
+
+        // Act / Assert
+        assert_eq!(dimensions.left(), 1);
+        assert_eq!(dimensions.right(), 2);
+        assert_eq!(dimensions.depth(), 3);
+        assert_eq!(dimensions.width(), 4);
+
+        dimensions.set_left(5);
+        dimensions.set_right(6);
+        dimensions.set_depth(7);
+        assert_eq!(dimensions, TreeDimensions(5, 6, 7));
+
+        let stacked = TreeDimensions(1, 4, 2).stack(TreeDimensions(3, 2, 5));
+        assert_eq!(stacked, TreeDimensions(3, 4, 7));
+    }
+
+    #[test]
+    fn grid_location_arithmetic_moves_in_expected_directions() {
+        // Arrange
+        let location = GridLocation { x: 3, y: 4 };
+
+        // Act / Assert
+        assert_eq!(location.below(2), GridLocation { x: 3, y: 6 });
+        assert_eq!(location.right(5), GridLocation { x: 8, y: 4 });
+        assert_eq!(location.below_left(2, 1), GridLocation { x: 2, y: 6 });
+        assert_eq!(location.below_right(2, 1), GridLocation { x: 4, y: 6 });
+    }
+
+    #[test]
+    fn set_next_appends_continuation() {
+        // Arrange
+        let first = process("first");
+        let second = process("second");
+
+        // Act
+        let inserted = first.inner_mut().typ.set_next(Rc::clone(&second));
+
+        // Assert
+        assert!(inserted);
+        assert_eq!(first.next().unwrap().text(), "second");
+    }
+
+    #[test]
+    fn set_next_reparents_existing_continuation() {
+        // Arrange
+        let first = process("first");
+        let second = process("second");
+        let third = process("third");
+        first.inner_mut().typ.set_next(Rc::clone(&second));
+
+        // Act
+        let inserted = first.inner_mut().typ.set_next(Rc::clone(&third));
+
+        // Assert
+        assert!(inserted);
+        assert_eq!(first.next().unwrap().text(), "third");
+        assert_eq!(third.next().unwrap().text(), "second");
+    }
+
+    #[test]
+    fn set_next_rejects_continuation_that_already_has_next() {
+        // Arrange
+        let first = process("first");
+        let second = process("second");
+        let third = process("third");
+        let fourth = process("fourth");
+        first.inner_mut().typ.set_next(Rc::clone(&second));
+        third.inner_mut().typ.set_next(Rc::clone(&fourth));
+
+        // Act
+        let inserted = first.inner_mut().typ.set_next(Rc::clone(&third));
+
+        // Assert
+        assert!(!inserted);
+        assert_eq!(first.next().unwrap().text(), "second");
+    }
+
+    #[test]
+    fn set_next_is_not_supported_by_jump_nodes() {
+        // Arrange
+        let node = Node::new(
+            "jump".to_string(),
+            NodeType::Jump {
+                target: None,
+                direction: JumpDirection::ForwardAfter(None),
+            },
+        );
+
+        // Act
+        let inserted = node.inner_mut().typ.set_next(process("next"));
+
+        // Assert
+        assert!(!inserted);
+        assert!(node.next().is_none());
+    }
+
+    #[test]
+    fn insert_after_links_nodes_and_next_accessor_follows_chain() {
+        // Arrange
+        let first = process("first");
+        let second = process("second");
+
+        // Act
+        first.insert_after(Rc::clone(&second));
+
+        // Assert
+        assert_eq!(first.next().unwrap().text(), "second");
+        assert!(second.next().is_none());
+    }
+
+    #[test]
+    fn parent_accessor_returns_upgraded_weak_pointer() {
+        // Arrange
+        let parent = process("parent");
+        let child = process("child");
+        child.inner_mut().parent = Some(Rc::downgrade(&parent));
+
+        // Act / Assert
+        assert_eq!(child.parent().unwrap().text(), "parent");
+        drop(parent);
+        assert!(child.parent().is_none());
+    }
+
+    #[test]
+    fn build_graph_places_sequence_vertically() {
+        // Arrange
+        let first = process("first");
+        let second = process("second");
+        first.insert_after(Rc::clone(&second));
+
+        // Act
+        first.build_graph(GridLocation::default());
+
+        // Assert
+        assert_eq!(first.location(), GridLocation { x: 0, y: 0 });
+        assert_eq!(second.location(), GridLocation { x: 0, y: 1 });
+        assert_eq!(first.lrd(), TreeDimensions(0, 0, 2));
+    }
+
+    #[test]
+    fn build_graph_places_decision_branches_and_continuation() {
+        // Arrange
+        let left = process("left");
+        let right = process("right");
+        let next = process("next");
+        let root = decision("condition", Some(left.clone()), Some(right.clone()), Some(next.clone()));
+
+        // Act
+        root.build_graph(GridLocation::default());
+
+        // Assert
+        assert_eq!(root.location(), GridLocation { x: 0, y: 0 });
+        assert_eq!(left.location(), GridLocation { x: 0, y: 1 });
+        assert_eq!(right.location(), GridLocation { x: 1, y: 1 });
+        assert_eq!(next.location(), GridLocation { x: 0, y: 2 });
+    }
+
+    #[test]
+    fn build_graph_places_decision_with_empty_branches() {
+        // Arrange
+        let next = process("next");
+        let root = decision("condition", None, None, Some(next.clone()));
+
+        // Act
+        root.build_graph(GridLocation::default());
+
+        // Assert
+        assert_eq!(next.location(), GridLocation { x: 0, y: 1 });
+        assert_eq!(root.lrd().depth(), 2);
+    }
+
+    #[test]
+    fn decision_dimensions_helpers_are_consistent() {
+        // Arrange
+        let left = process("left");
+        let right = process("right");
+        let root = decision("condition", Some(left), Some(right), None);
+        root.update_subtree_dimensions();
+        let dimensions = root.typ(|typ| match typ {
+            NodeType::Decision(d) => (
+                d.left_dimensions(),
+                d.right_dimensions(),
+                d.left_shift(),
+                d.right_shift(),
+                d.subtree_height(),
+            ),
+            _ => unreachable!(),
+        });
+
+        // Act / Assert
+        assert_eq!(dimensions.0, Some(TreeDimensions(0, 0, 1)));
+        assert_eq!(dimensions.1, Some(TreeDimensions(0, 0, 1)));
+        assert_eq!(dimensions.2, 0);
+        assert_eq!(dimensions.3, 0);
+        assert_eq!(dimensions.4, 1);
+    }
+
+    #[test]
+    fn dangling_nodes_returns_tail_of_sequence() {
+        // Arrange
+        let first = process("first");
+        let last = process("last");
+        first.insert_after(Rc::clone(&last));
+
+        // Act
+        let dangling: Vec<_> = Rc::clone(&first).dangling_nodes().collect();
+
+        // Assert
+        assert_eq!(dangling.len(), 1);
+        assert_eq!(dangling[0].id(), last.id());
+    }
+
+    #[test]
+    fn dangling_nodes_skips_dead_ending_nodes() {
+        // Arrange
+        let node = process("dead");
+        node.inner_mut().die = true;
+
+        // Act
+        let dangling: Vec<_> = Rc::clone(&node).dangling_nodes().collect();
+
+        // Assert
+        assert!(dangling.is_empty());
+        assert!(node.die());
+    }
+
+    #[test]
+    fn dangling_nodes_counts_empty_branches_of_terminal_decision() {
+        // Arrange
+        let root = decision("condition", None, None, None);
+
+        // Act
+        let dangling: Vec<_> = Rc::clone(&root).dangling_nodes().collect();
+
+        // Assert
+        assert_eq!(dangling.len(), 1);
+        assert_eq!(dangling[0].id(), root.id());
+    }
+
+    #[test]
+    fn dangling_nodes_counts_decision_as_empty_branch() {
+        // Arrange
+        let left = process("left");
+        let root = decision("condition", Some(left.clone()), None, None);
+
+        // Act
+        let dangling: Vec<_> = Rc::clone(&root).dangling_nodes().collect();
+
+        // Assert
+        assert_eq!(dangling.len(), 2);
+        assert!(dangling.iter().any(|node| node.id() == left.id()));
+        assert!(dangling.iter().any(|node| node.id() == root.id()));
+    }
+
+    #[test]
+    fn dangling_nodes_uses_continuation_when_present() {
+        // Arrange
+        let next = process("next");
+        let root = decision("condition", None, None, Some(next.clone()));
+
+        // Act
+        let dangling: Vec<_> = Rc::clone(&root).dangling_nodes().collect();
+
+        // Assert
+        assert_eq!(dangling.len(), 1);
+        assert_eq!(dangling[0].id(), next.id());
+    }
+
+    #[test]
+    fn precondition_loop_dimensions_include_body_width_and_depth() {
+        // Arrange
+        let body = process("body");
+        let exit = process("exit");
+        let loop_node = Node::new(
+            "loop".to_string(),
+            NodeType::PreconditionLoop(LoopNode {
+                body: Some(body),
+                exit: Some(exit.clone()),
+                style: LoopStyle::ChamferedRect,
+            }),
+        );
+
+        // Act
+        let dimensions = loop_node.update_subtree_dimensions();
+        loop_node.build_graph(GridLocation::default());
+
+        // Assert
+        assert_eq!(dimensions, TreeDimensions(0, 2, 2));
+        assert_eq!(exit.location(), GridLocation { x: 1, y: 1 });
+    }
+
+    #[test]
+    fn loop_end_location_is_below_body() {
+        // Arrange
+        let body = process("body");
+        body.update_subtree_dimensions();
+        let loop_node = LoopNode {
+            body: Some(body),
+            exit: None,
+            style: LoopStyle::ChamferedRect,
+        };
+
+        // Act
+        let end = loop_node.end_node_location(GridLocation { x: 4, y: 5 });
+
+        // Assert
+        assert_eq!(end, GridLocation { x: 4, y: 7 });
+    }
+
+    #[test]
+    fn update_maybe_dimensions_without_continuation_is_default() {
+        // Arrange
+        let node = process("node");
+
+        // Act
+        let dimensions = Node::update_maybe_dimensions(&None, &node.inner());
+
+        // Assert
+        assert_eq!(dimensions, TreeDimensions(0, 0, 1));
     }
 }

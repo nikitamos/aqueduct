@@ -1,4 +1,4 @@
-use crate::{nodes::NodeType, rendering::{LengthSpec, LengthUnit, location::RelativeLocation}};
+use crate::rendering::{LengthSpec, LengthUnit, location::RelativeLocation};
 
 #[macro_export]
 /// # Partial update of struct
@@ -102,5 +102,68 @@ impl UnitConfig {
     #[inline(always)]
     pub fn relative(&self, RelativeLocation { shift_x, shift_y }: RelativeLocation) -> (f32, f32) {
         (self.length(shift_x), self.length(shift_y))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_match_gost_units() {
+        // Arrange / Act
+        let units = UnitConfig::default();
+
+        // Assert
+        assert_eq!(units.size_a, 20.0);
+        assert_eq!(units.size_b, 30.0);
+        assert_eq!(units.horizontal_distance, 48.0);
+        assert_eq!(units.vertical_distance, 30.0);
+        assert_eq!(units.arrow_offset, 2.0);
+        assert_eq!(units.basic_thin, 0.4);
+    }
+
+    #[test]
+    fn unit_lookup_returns_each_configured_value() {
+        // Arrange
+        let units = UnitConfig {
+            size_a: 11.0,
+            size_b: 12.0,
+            horizontal_distance: 13.0,
+            vertical_distance: 14.0,
+            arrow_offset: 15.0,
+            basic_thin: 16.0,
+        };
+
+        // Act / Assert
+        assert_eq!(units.unit(LengthUnit::SizeA), 11.0);
+        assert_eq!(units.unit(LengthUnit::SizeB), 12.0);
+        assert_eq!(units.unit(LengthUnit::NodeDistanceX), 13.0);
+        assert_eq!(units.unit(LengthUnit::NodeDistanceY), 14.0);
+        assert_eq!(units.unit(LengthUnit::ArrowOffset), 15.0);
+    }
+
+    #[test]
+    fn length_multiplies_measure_by_unit() {
+        // Arrange
+        let units = UnitConfig::default();
+
+        // Act / Assert
+        assert_eq!(units.length(2.0 * LengthUnit::SizeA), 40.0);
+        assert_eq!(units.length(0.5 * LengthUnit::ArrowOffset), 1.0);
+    }
+
+    #[test]
+    fn relative_returns_scaled_pair() {
+        // Arrange
+        let units = UnitConfig::default();
+        let relative = RelativeLocation::new(2.0 * LengthUnit::NodeDistanceX, 3.0 * LengthUnit::ArrowOffset);
+
+        // Act
+        let (x, y) = units.relative(relative);
+
+        // Assert
+        assert_eq!(x, 96.0);
+        assert_eq!(y, 6.0);
     }
 }

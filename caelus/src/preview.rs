@@ -1,11 +1,21 @@
 use aqueduct::{
     UnitConfig,
-    rendering::{BlockShape, LengthSpec, arrow::ArrowTip},
+    rendering::{BlockShape, arrow::ArrowTip},
 };
 use glam::{Vec2, vec2};
 use leptos::{html::div, logging::log, prelude::*};
 
 use crate::render::{DomArrow, DomBlock, FlowchartState};
+
+/// Radius of the rounded/slanted corners of terminal and I/O blocks.
+///
+/// GOST specifies `a / 4`, but for narrow blocks this would make the corners
+/// overlap and turn the side edges inside out. Clamping keeps the shape valid
+/// for any positive `b` (including `b < 0.5a`).
+fn corner_radius(units: &UnitConfig) -> f32 {
+    (units.size_a / 4.0).min(units.size_b / 2.0).max(0.0)
+}
+
 #[component]
 fn SvgDefinitions(units: ReadSignal<UnitConfig>) -> impl IntoView {
     let a = move || units.get().size_a;
@@ -13,9 +23,7 @@ fn SvgDefinitions(units: ReadSignal<UnitConfig>) -> impl IntoView {
     let basic_thin = move || units.get().basic_thin;
     let ha = move || a() / 2.0;
     let hb = move || b() / 2.0;
-    let qa = move || a() / 4.0;
-    let _qb = move || b() / 4.0;
-    let _a_3_4 = move || 0.75 * b();
+    let qa = move || corner_radius(&units.get());
     let b_qa = move || b() - qa();
     let bias = move || basic_thin() / 2.0;
     let bias = move || format!("translate({},{})", bias(), bias());
@@ -23,6 +31,9 @@ fn SvgDefinitions(units: ReadSignal<UnitConfig>) -> impl IntoView {
     view! {
         <style> r#"
             .block-text {
+                box-sizing: border-box;
+                width: 100%;
+                height: 100%;
                 font-size: 2pt;
                 justify-content: center;
                 text-align: center;
@@ -61,10 +72,10 @@ fn SvgDefinitions(units: ReadSignal<UnitConfig>) -> impl IntoView {
                 d=move || format!("
                 M {qa} 0
                 L {b_qa} 0
-                A {qa} {qa} 0 0 1 {b_qa} {ha}
+                A {qa} {ha_half} 0 0 1 {b_qa} {ha}
                 L {qa} {ha}
-                A {qa} {qa} 0 0 1 {qa} 0
-                ", qa=qa(),b_qa=b_qa(),ha=ha())
+                A {qa} {ha_half} 0 0 1 {qa} 0
+                ", qa=qa(),b_qa=b_qa(),ha=ha(),ha_half=ha()/2.0)
                 stroke-width=basic_thin
                 transform=bias
                 stroke="var(--frontend-fwc, black)" fill="transparent" />
@@ -183,10 +194,12 @@ fn Arrow<'a>(
 
 fn textbox_size(shape: BlockShape, units: ReadSignal<UnitConfig>) -> Vec2 {
     let units = units.get();
+    let qa = corner_radius(&units);
+    let inner_width = (units.size_b - 2.0 * qa).max(0.0);
     match shape {
         BlockShape::Rect => vec2(units.size_b, units.size_a),
-        BlockShape::Terminal => vec2(units.size_b - 0.5 * units.size_a, 0.5 * units.size_a),
-        BlockShape::Parallelogram => vec2(units.size_b - 0.5 * units.size_a, units.size_a),
+        BlockShape::Terminal => vec2(inner_width, 0.5 * units.size_a),
+        BlockShape::Parallelogram => vec2(inner_width, units.size_a),
         BlockShape::ChamferedRectUp => todo!(),
         BlockShape::ChamferedRectDown => todo!(),
         BlockShape::Diamond => vec2(0.5 * units.size_b, 0.5 * units.size_a),
@@ -219,4 +232,113 @@ fn Block(block: DomBlock, units: ReadSignal<UnitConfig>) -> Option<impl IntoView
         {div().class("block-text").attr("xmlns", "http://www.w3.org/1999/xhtml").child(block.text).into_view()}
         </foreignObject>
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read_units(units: UnitConfig) -> ReadSignal<UnitConfig> {
+        let (read, _write) = signal(units);
+        read
+    }
+
+    #[rstest::rstest]
+    #[case(20.0, 30.0, 5.0)]
+    #[case(20.0, 8.0, 4.0)]
+    #[case(20.0, 0.0, 0.0)]
+    #[case(-20.0, 30.0, 0.0)]
+    fn corner_radius_is_clamped_to_narrow_blocks(
+        #[case] size_a: f32,
+        #[case] size_b: f32,
+        #[case] expected: f32,
+    ) {
+        // Arrange
+        let units = UnitConfig {
+            size_a,
+            size_b,
+            ..UnitConfig::default()
+        };
+
+        // Act / Assert
+        assert_eq!(corner_radius(&units), expected);
+    }
+
+    #[test]
+    fn textbox_sizes_never_become_negative_for_narrow_blocks() {
+        // Arrange
+        let units = UnitConfig {
+            size_a: 20.0,
+            size_b: 8.0,
+            ..UnitConfig::default()
+        };
+        let read = read_units(units);
+
+        // Act
+        let terminal = textbox_size(BlockShape::Terminal, read);
+        let io = textbox_size(BlockShape::Parallelogram, read);
+
+        // Assert
+        assert_eq!(terminal, vec2(0.0, 10.0));
+        assert_eq!(io, vec2(0.0, 20.0));
+    }
+
+    #[test]
+    fn textbox_sizes_match_expected_inner_areas() {
+        // Arrange
+        let read = read_units(UnitConfig::default());
+
+        // Act / Assert
+        assert_eq!(textbox_size(BlockShape::Rect, read), vec2(30.0, 20.0));
+        assert_eq!(textbox_size(BlockShape::Terminal, read), vec2(20.0, 10.0));
+        assert_eq!(textbox_size(BlockShape::Parallelogram, read), vec2(20.0, 20.0));
+        assert_eq!(textbox_size(BlockShape::Diamond, read), vec2(15.0, 10.0));
+        assert_eq!(textbox_size(BlockShape::Invisible, read), Vec2::ZERO);
+    }
+
+    #[rstest::rstest]
+    #[case(ArrowTip::Line, 0.0, Vec2::ZERO)]
+    #[case(ArrowTip::Arrow, 0.0, vec2(2.05, 0.0))]
+    #[case(ArrowTip::DotArrow, 0.0, vec2(3.11, 0.0))]
+    #[case(ArrowTip::Arrow, 90.0, vec2(0.0, 2.05))]
+    #[case(ArrowTip::Arrow, 180.0, vec2(-2.05, 0.0))]
+    #[case(ArrowTip::Arrow, 270.0, vec2(0.0, -2.05))]
+    #[case(ArrowTip::Arrow, 45.0, Vec2::ZERO)]
+    fn end_bias_depends_on_tip_and_rotation(
+        #[case] tip: ArrowTip,
+        #[case] rotation: f32,
+        #[case] expected: Vec2,
+    ) {
+        // Act
+        let bias = end_bias(tip, rotation);
+
+        // Assert
+        assert_eq!(bias, expected);
+    }
+
+    #[test]
+    fn tip_bias_offsets_arrow_glyphs() {
+        // Act / Assert
+        assert_eq!(tip_bias(ArrowTip::Line), Vec2::ZERO);
+        assert_eq!(tip_bias(ArrowTip::Arrow), vec2(0.0, -0.9));
+        assert_eq!(tip_bias(ArrowTip::DotArrow), vec2(-1.06, -1.06));
+    }
+
+    #[test]
+    fn invisible_block_component_renders_nothing() {
+        // Arrange
+        let read = read_units(UnitConfig::default());
+        let block = DomBlock {
+            center_position: Vec2::ZERO,
+            size: Vec2::ZERO,
+            text: "hidden".into(),
+            shape: BlockShape::Invisible,
+        };
+
+        // Act
+        let view = Block(BlockProps { block, units: read });
+
+        // Assert
+        assert!(view.is_none());
+    }
 }

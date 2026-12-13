@@ -148,3 +148,153 @@ macro_rules! flowchart {
         }
     };
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::nodes::NodeType;
+
+    #[test]
+    fn new_recorder_is_empty() {
+        // Arrange / Act
+        let first = FlowchartRecorder::new();
+        let second = FlowchartRecorder::new();
+
+        // Assert
+        assert!(first.collect_to_node().is_none());
+        assert!(second.collect().is_none());
+    }
+
+    #[test]
+    fn adding_nodes_builds_sequence() {
+        // Arrange
+        let mut recorder = FlowchartRecorder::new();
+
+        // Act
+        recorder
+            .add_terminal("start")
+            .add_io("input")
+            .add_process("work")
+            .add_terminal("end");
+        let root = recorder.collect_to_node().unwrap();
+
+        // Assert
+        assert!(root.typ(|typ| matches!(typ, NodeType::Terminal(_))));
+        assert_eq!(root.text(), "start");
+        assert_eq!(root.depth(), 4);
+    }
+
+    #[test]
+    fn add_decision_keeps_branches_and_continuation() {
+        // Arrange
+        let mut true_branch = FlowchartRecorder::new();
+        true_branch.add_process("yes");
+        let mut false_branch = FlowchartRecorder::new();
+        false_branch.add_process("no");
+        let mut recorder = FlowchartRecorder::new();
+
+        // Act
+        recorder
+            .add_decision(
+                "condition",
+                true_branch.collect_to_node(),
+                false_branch.collect_to_node(),
+            )
+            .add_terminal("end");
+        let root = recorder.collect_to_node().unwrap();
+
+        // Assert
+        assert_eq!(root.text(), "condition");
+        assert_eq!(root.next().unwrap().text(), "end");
+        root.typ(|typ| match typ {
+            NodeType::Decision(decision) => {
+                assert_eq!(decision.l.as_ref().unwrap().text(), "yes");
+                assert_eq!(decision.r.as_ref().unwrap().text(), "no");
+            }
+            _ => panic!("expected decision"),
+        });
+    }
+
+    #[test]
+    fn collect_to_node_updates_dimensions() {
+        // Arrange
+        let mut recorder = FlowchartRecorder::new();
+        recorder.add_process("one").add_process("two");
+
+        // Act
+        let root = recorder.collect_to_node().unwrap();
+
+        // Assert
+        assert_eq!(root.depth(), 2);
+        assert_eq!(root.full_width(), 1);
+    }
+
+    #[test]
+    fn collect_returns_dynamic_flowchart_that_exposes_root() {
+        // Arrange
+        let mut recorder = FlowchartRecorder::new();
+        recorder.add_process("one");
+
+        // Act
+        let flowchart = recorder.collect().unwrap();
+        let root = flowchart.take_root();
+
+        // Assert
+        assert_eq!(root.text(), "one");
+    }
+
+    #[test]
+    fn macro_builds_simple_sequence() {
+        // Arrange / Act
+        let flowchart = flowchart!(
+            @ "start"
+            / "input"
+            = "process"
+            / "output"
+            @ "end"
+        )
+        .unwrap();
+
+        // Assert
+        assert_eq!(flowchart.take_root().depth(), 5);
+    }
+
+    #[test]
+    fn macro_builds_if_and_if_else() {
+        // Arrange / Act
+        let flowchart = flowchart!(
+            @ "start"
+            if "condition" {
+                = "yes"
+            } else {
+                = "no"
+            }
+            if "other" {
+                / "maybe"
+            }
+            @ "end"
+        )
+        .unwrap();
+
+        // Assert
+        let root = flowchart.take_root();
+        assert_eq!(root.text(), "start");
+        assert_eq!(root.next().unwrap().text(), "condition");
+    }
+
+    #[test]
+    fn macro_builds_only_conditional() {
+        // Arrange / Act
+        let flowchart = flowchart!(
+            if "condition" {
+                = "yes"
+            } else {
+                = "no"
+            }
+        )
+        .unwrap();
+
+        // Assert
+        assert_eq!(flowchart.take_root().text(), "condition");
+    }
+}

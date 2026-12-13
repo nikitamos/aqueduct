@@ -37,7 +37,7 @@
 \addtolength{\iowidth}{-0.25\sizea}
 
 \newlength{\nodedistance}
-\addtolength{\nodedistance}{1.5\sizea}
+\setlength{\nodedistance}{1.5\sizea}
 \newlength{\wnodedistance}
 \setlength{\wnodedistance}{1.6\nodedistance}
 % \add
@@ -72,13 +72,13 @@ chamfered rectangle angle=60, chamfered rectangle sep=10pt,
 minimum height=\sizea, text width=\sizeb,
 text centered, draw=black]
 
-\tikzstyle{instr} = [rectangle, minimum width=35mm,
-text width=36mm, minimum height=24mm,
-text centered,draw=black]
+\tikzstyle{instr} = [rectangle, minimum width=\sizeb,
+text width=\sizeb, minimum height=\sizea,
+inner sep=0pt, text centered,draw=black]
 
 \tikzstyle{decision} = [diamond,
-aspect=\atob, text width=\sizeb,
-text centered, draw=black]
+aspect=\atob, text width=\sizeb, minimum height=\sizea,
+inner sep=0pt, text centered, draw=black]
 
 
 \begin{document}

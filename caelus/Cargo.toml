@@ -3,6 +3,9 @@ name = "caelus"
 version = "0.1.0"
 edition = "2024"
 
+[dev-dependencies]
+rstest = "0.29.0"
+
 [dependencies]
 aqueduct = { version = "0.1.0", path = "../recorder" }
 console_error_panic_hook = "0.1.7"

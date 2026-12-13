@@ -45,7 +45,7 @@ impl RelativeLocation {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Port {
     /// No specific port
     Node,
@@ -84,5 +84,51 @@ impl<Id> From<GridLocation> for Location<Id> {
             x: x as f32,
             y: y as f32,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn relative_location_constructors_use_expected_units() {
+        // Arrange / Act
+        let right = RelativeLocation::right(2.0);
+        let left = RelativeLocation::left(2.0);
+        let above = RelativeLocation::above(3.0);
+        let below = RelativeLocation::below(3.0);
+        let explicit = RelativeLocation::new(1.0 * LengthUnit::SizeA, 2.0 * LengthUnit::SizeB);
+
+        // Assert
+        assert_eq!(right.shift_x.measure, 2.0);
+        assert_eq!(left.shift_x.measure, -2.0);
+        assert_eq!(above.shift_y.measure, 3.0);
+        assert_eq!(below.shift_y.measure, -3.0);
+        assert_eq!(explicit.shift_x.measure, 1.0);
+        assert_eq!(explicit.shift_y.measure, 2.0);
+    }
+
+    #[test]
+    fn above_len_uses_given_unit() {
+        // Arrange / Act
+        let location = RelativeLocation::above_len(1.5, LengthUnit::ArrowOffset);
+
+        // Assert
+        assert_eq!(location.shift_x.measure, 0.0);
+        assert_eq!(location.shift_y.measure, 1.5);
+        assert!(matches!(location.shift_y.unit, LengthUnit::ArrowOffset));
+    }
+
+    #[test]
+    fn grid_location_converts_to_grid_location_variant() {
+        // Arrange
+        let grid = GridLocation { x: 2, y: -3 };
+
+        // Act
+        let location: Location<u64> = grid.into();
+
+        // Assert
+        assert!(matches!(location, Location::Grid { x: 2.0, y: -3.0 }));
     }
 }
