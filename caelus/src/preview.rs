@@ -34,7 +34,7 @@ fn SvgDefinitions(units: ReadSignal<UnitConfig>) -> impl IntoView {
                 box-sizing: border-box;
                 width: 100%;
                 height: 100%;
-                font-size: 2pt;
+                font-size: 4pt;
                 justify-content: center;
                 text-align: center;
                 align-items: center;
