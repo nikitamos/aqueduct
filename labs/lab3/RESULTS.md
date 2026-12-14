@@ -5,9 +5,9 @@
 | Параметр | Значение |
 |----------|----------|
 | Дата прогона | 14.12.2026 |
-| Ветка / коммит | `labs` / `d82f2f4` |
+| Ветка / коммит | `labs` / `d82f2f4` + исправления D11–D17 |
 | ОС | Arch Linux, Linux 6.x |
-| Rust / Cargo | Rust 2024 edition, стабильный toolchain |
+| Rust / Cargo | Rust 1.100.1, edition 2024 |
 | Trunk | 0.22, `wasm32-unknown-unknown` |
 | Браузеры | Chromium 159.0.8154.6, Firefox 159.0, WebKitGTK 2.54.4 |
 | Python / Playwright | Python 3.14, Playwright 1.65 |
@@ -29,7 +29,7 @@ cargo llvm-cov --workspace --fail-under-lines 70 --summary-only
 
 Итог: **232 теста пройдено, 1 ignored, 0 failed**; покрытие строк — **86,87 %** (`TOTAL ... 86.87%` в отчёте `cargo llvm-cov`).
 
-## 2. Первый прогон: эталонная сборка `HEAD`
+## 2. Первый прогон: исходная сборка `d82f2f4`
 
 Первый прогон выполнялся на исходной сборке без исправлений, в Chromium, по 33 тест-кейсам. Результат: **25 из 33 пройдено (75,76 %)**, 8 падений.
 
@@ -46,14 +46,14 @@ cargo llvm-cov --workspace --fail-under-lines 70 --summary-only
 
 Свидетельства: [JSON первого прогона](../lab4/evidence/regression-before/results-chromium.json), [скриншоты первого прогона](../lab4/evidence/regression-before/screenshots/), [отсутствие favicon](../lab4/evidence/regression-before/screenshots/favicon-missing.png) (D16).
 
-> Первый прогон запускался против сборки исходного коммита `HEAD`; тест-кейсы и окружение — финальные. Поэтому в каталоге `regression-before` сохранены именно падающие состояния, а не копия финальных скриншотов.
+> Первый прогон запускался против сборки исходного коммита `d82f2f4`; тест-кейсы и окружение — финальные. Поэтому в каталоге `regression-before` сохранены именно падающие состояния, а не копия финальных скриншотов.
 
 ## 3. Финальный прогон
 
 | Браузер | Всего тестов | Пройдено | Падений | Время | Отчёт |
 |---------|-------------:|---------:|--------:|------:|-------|
-| Chromium | 47 (33 TC + 14 ЛР4) | 47 | 0 | 23,96 с | [results-chromium.json](../lab4/evidence/results-chromium.json) |
-| Firefox | 47 (33 TC + 14 ЛР4) | 47 | 0 | 34,86 с | [results-firefox.json](../lab4/evidence/results-firefox.json) |
+| Chromium | 47 (33 TC + 14 ЛР4) | 47 | 0 | 30,69 с | [results-chromium.json](../lab4/evidence/results-chromium.json) |
+| Firefox | 47 (33 TC + 14 ЛР4) | 47 | 0 | 42,87 с | [results-firefox.json](../lab4/evidence/results-firefox.json) |
 
 Команды:
 

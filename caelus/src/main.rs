@@ -1,6 +1,4 @@
-use std::fmt::Display;
 use std::rc::Rc;
-use std::str::FromStr;
 
 use aqueduct::UnitConfig;
 use aqueduct::nodes::Node;
@@ -10,6 +8,7 @@ use caelus::export::Export;
 use caelus::preview::Preview;
 use caelus::render::{FlowchartState, SvgDomRenderer};
 use caelus::tabs::{Tab, Tabs};
+use caelus::units::parse_unit_value;
 use leptos::leptos_dom::helpers::document;
 use leptos::logging::log;
 use leptos::mount::mount_to;
@@ -23,16 +22,15 @@ fn Errors(errors: ReadSignal<String>) -> impl IntoView {
     }
 }
 #[component]
-fn ValidatedInput<T>(get: impl Fn() -> T + 'static, set: impl Fn(T) + 'static) -> impl IntoView
-where
-    T: FromStr + Clone + Display + 'static,
-    <T as FromStr>::Err: ToString + Clone + Send + Sync + 'static,
-{
-    let (error, set_error) = signal(None::<T::Err>);
+fn ValidatedInput(
+    get: impl Fn() -> f32 + 'static,
+    set: impl Fn(f32) + 'static,
+) -> impl IntoView {
+    let (error, set_error) = signal(None::<String>);
     view! {
         <div class="validated-input">
             <input type="text" on:input:target=move |ev| {
-                match T::from_str(&ev.target().value()) {
+                match parse_unit_value(&ev.target().value()) {
                     Ok(v) => {
                         set(v);
                         *set_error.write() = None;
@@ -43,7 +41,7 @@ where
             <Show
                 when=move || error.get().is_some()
             >
-            <span class="error">{move || error.read().as_ref().map(T::Err::to_string)}</span>
+            <span class="error">{move || error.read().clone()}</span>
             </Show>
         </div>
     }
@@ -88,6 +86,10 @@ fn App() -> impl IntoView {
             log!("{:?}", &units);
             let mut renderer = SvgDomRenderer::new(flowchart_write, units);
             render(&mut renderer, node);
+        } else {
+            // The source can become empty; drop the previous diagram instead
+            // of showing a flowchart that no longer matches the editor.
+            flowchart_write.update(|state| state.clear());
         }
     });
     view! {

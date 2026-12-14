@@ -1,0 +1,53 @@
+{
+  "browser": "WebKitGTK 2.54.4",
+  "version": "2.54.4",
+  "checks": [
+    {
+      "check": "Страница загружается",
+      "passed": true,
+      "detail": "Caelus - Flowchart Compiler"
+    },
+    {
+      "check": "Favicon объявлен",
+      "passed": true,
+      "detail": "favicon.svg"
+    },
+    {
+      "check": "Начальный предпросмотр содержит 8 блоков",
+      "passed": true,
+      "detail": "8"
+    },
+    {
+      "check": "Номера строк соответствуют 11 строкам",
+      "passed": true,
+      "detail": "11"
+    },
+    {
+      "check": "Нет переполнения при 1024×768",
+      "passed": true,
+      "detail": "scroll=749×856"
+    },
+    {
+      "check": "Параметры применяются к SVG",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "Ветвление if/else отображается",
+      "passed": true,
+      "detail": "{'diamonds': 1, 'arrows': 6}"
+    },
+    {
+      "check": "Вкладка Export доступна",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": "Мобильная ширина 390 px: приложение загружается",
+      "passed": true,
+      "detail": ""
+    }
+  ],
+  "passed": 9,
+  "failed": 0
+}

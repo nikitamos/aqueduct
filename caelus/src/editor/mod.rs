@@ -59,23 +59,30 @@ pub fn Editor(
             *errors.write() = String::new();
             *flowchart.write() = Some(root);
         }
-        SourceEvaluation::Empty => *errors.write() = "empty flowchart".to_string(),
+        SourceEvaluation::Empty => {
+            *errors.write() = "empty flowchart".to_string();
+            *flowchart.write() = None;
+        }
         SourceEvaluation::Error(message) => *errors.write() = message,
     };
+    // The editor is initialized with SAMPLE, so the preview must be
+    // initialized from the same source instead of staying blank until the
+    // first input event.
+    recompute_str(SAMPLE);
     // let mut recompute_str2 = recompute_str.clone();
     // let recompute = move |_ev| {
     //     let source = input_text.get().expect("textarea must be mounted").value();
     //     recompute_str2(&source);
     // };
 
-    let (line_count, set_line_count) = signal(SAMPLE.lines().count());
+    let (line_count, set_line_count) = signal(SAMPLE.lines().count().max(1));
 
     let update_line_counter = move |_ev| {
         let text = input_text
             .get()
             .expect("text input must be mounted")
             .value();
-        *set_line_count.write() = text.lines().count();
+        *set_line_count.write() = text.lines().count().max(1);
         recompute_str(&text);
         // match ev.input_type().as_ref() {
         // "insertLineBreak" | "insertParagraph" => *set_line_count.write() += 1,
@@ -95,11 +102,11 @@ pub fn Editor(
         <div id="editor-container">
             <ol class="line-numbers">
                 <For
-                    each=move || 0..=line_count.get()
+                    each=move || 1..=line_count.get()
                     key=|x| *x
                     let(line)
                     >
-                    <li class="line-number">{line + 1}</li>
+                    <li class="line-number">{line}</li>
                 </For>
             </ol>
             <textarea node_ref=input_text on:input=update_line_counter contenteditable=true id="editor-area" spellcheck="false">

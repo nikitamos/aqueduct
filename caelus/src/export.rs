@@ -32,6 +32,11 @@ pub fn Export(
     };
 
     let prepare_svg = move |_| {
+        // An empty source clears the preview; do not export the empty SVG
+        // shell that remains in the DOM.
+        if flowchart.get_untracked().is_none() {
+            return;
+        }
         let Some(svg) = document().get_element_by_id("flowchart-preview") else {
             return;
         };

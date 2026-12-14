@@ -1,0 +1,221 @@
+{
+  "generated_at": "2026-12-14T13:12:49",
+  "base_url": "http://127.0.0.1:57611/",
+  "browser": "chromium",
+  "browser_version": "159.0.8154.6",
+  "screenshots": [
+    {
+      "file": "01-startup-light.png",
+      "title": "Стартовое состояние",
+      "description": "SAMPLE загружен, предпросмотр построен без ввода пользователя.",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "file": "02-all-block-types.png",
+      "title": "Все формы блоков",
+      "description": "term, io, do, if/else: терминаторы, параллелограммы, прямоугольники, ромб.",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "file": "03-nested-decision.png",
+      "title": "Вложенное ветвление",
+      "description": "Два ромба, отдельные строки сетки, ветви else на разных уровнях.",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "file": "04-parameters.png",
+      "title": "Параметры отрисовки",
+      "description": "Все шесть параметров изменены; ошибок валидации нет.",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "file": "05-export.png",
+      "title": "Экспорт",
+      "description": "Базовое имя course-work, кнопки LaTeX и SVG доступны.",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "file": "06-parse-error.png",
+      "title": "Ошибка разбора",
+      "description": "Панель ошибок содержит позицию (строка 2) и описание.",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "file": "07-empty.png",
+      "title": "Пустой исходник",
+      "description": "Предпросмотр очищен, показано сообщение empty flowchart.",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "file": "08-dark-theme.png",
+      "title": "Тёмная тема",
+      "description": "Палитра переключается по prefers-color-scheme.",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "file": "09-narrow-1024.png",
+      "title": "Ширина 1024×768",
+      "description": "Минимальная поддерживаемая ширина; переполнения нет.",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      }
+    },
+    {
+      "file": "10-hundred-blocks.png",
+      "title": "100 блоков",
+      "description": "Предельный объём из NFR-1; схема масштабируется внутри панели.",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      }
+    },
+    {
+      "file": "11-mobile-390.png",
+      "title": "Мобильная эмуляция 390×844",
+      "description": "Приложение загружается и остаётся управляемым вне гарантированной ширины NFR-3.",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "file": "favicon.svg",
+      "title": "Favicon",
+      "description": "Иконка вкладки браузера из статической сборки.",
+      "viewport": null
+    }
+  ],
+  "metrics": {
+    "startup": {
+      "blocks": 8,
+      "line_numbers": 11,
+      "document": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "scrollHeight": 800,
+        "clientHeight": 800
+      },
+      "preview": {
+        "width": 638,
+        "height": 607.8
+      }
+    },
+    "dark_background": "rgb(30, 30, 46)",
+    "viewport_1024": {
+      "document": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "preview": {
+        "width": 510,
+        "height": 582.2
+      }
+    },
+    "viewport_1280": {
+      "document": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "scrollHeight": 800,
+        "clientHeight": 800
+      },
+      "preview": {
+        "width": 638,
+        "height": 607.8
+      }
+    },
+    "viewport_1920": {
+      "document": {
+        "scrollWidth": 1920,
+        "clientWidth": 1920,
+        "scrollHeight": 1080,
+        "clientHeight": 1080
+      },
+      "preview": {
+        "width": 958,
+        "height": 831.8
+      }
+    },
+    "zoom_1": {
+      "document": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "scrollHeight": 800,
+        "clientHeight": 800
+      },
+      "editor_visible": true,
+      "preview_visible": true
+    },
+    "zoom_1.25": {
+      "document": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "scrollHeight": 1000,
+        "clientHeight": 800
+      },
+      "editor_visible": true,
+      "preview_visible": true
+    },
+    "zoom_1.5": {
+      "document": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "scrollHeight": 1200,
+        "clientHeight": 800
+      },
+      "editor_visible": true,
+      "preview_visible": true
+    },
+    "hundred_blocks": {
+      "render_ms": 26.9,
+      "blocks": 100,
+      "document": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "preview": {
+        "width": 510,
+        "height": 582.2
+      },
+      "budget_ms": 500,
+      "within_budget": true
+    },
+    "mobile_390": {
+      "document": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "scrollHeight": 844,
+        "clientHeight": 844
+      },
+      "editor_visible": true
+    }
+  }
+}

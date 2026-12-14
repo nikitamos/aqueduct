@@ -1,0 +1,245 @@
+{
+  "browser": "chromium",
+  "base_url": "http://127.0.0.1:8124/",
+  "headless": true,
+  "started_at": "2026-12-14T13:28:51",
+  "total": 33,
+  "passed": 25,
+  "failed": 8,
+  "skipped": 0,
+  "pass_rate": 75.76,
+  "duration_s": 48.849,
+  "tests": [
+    {
+      "id": "test_lab3.TestCases.test_tc01_valid_dsl_with_all_statements_renders",
+      "name": "test_tc01_valid_dsl_with_all_statements_renders",
+      "status": "passed",
+      "duration_s": 1.177,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc02_empty_source_reports_empty_state",
+      "name": "test_tc02_empty_source_reports_empty_state",
+      "status": "passed",
+      "duration_s": 0.589,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc03_parse_error_contains_position_and_message",
+      "name": "test_tc03_parse_error_contains_position_and_message",
+      "status": "passed",
+      "duration_s": 0.587,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc04_parse_error_reports_correct_line",
+      "name": "test_tc04_parse_error_reports_correct_line",
+      "status": "passed",
+      "duration_s": 0.492,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc05_initial_line_numbers_match_sample",
+      "name": "test_tc05_initial_line_numbers_match_sample",
+      "status": "failed",
+      "duration_s": 5.688,
+      "details": "Traceback (most recent call last):\n  File \"/home/m0sni/sources/Aqueduct/labs/lab4/e2e/test_lab3.py\", line 103, in test_tc05_initial_line_numbers_match_sample\n    self.app.editor.expect_line_count(expected)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"/home/m0sni/sources/Aqueduct/labs/lab4/e2e/pages.py\", line 52, in expect_line_count\n    expect(self.line_numbers).to_have_count(count)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\n  File \"/usr/lib/python3.14/site-packages/playwright/sync_api/_generated.py\", line 15249, in to_have_count\n    self._sync(\n    ~~~~~~~~~~^\n        self._impl_obj.to_have_count(count=count, timeout=to_milliseconds(timeout))\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/_sync_base.py\", line 124, in _sync\n    return task.result()\n           ~~~~~~~~~~~^^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/assertions.py\", line 474, in to_have_count\n    await self._expect_impl(\n    ...<5 lines>...\n    )\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/assertions.py\", line 122, in _expect_impl\n    _record_soft_or_raise(\n    ~~~~~~~~~~~~~~~~~~~~~^\n        AssertionError(\n        ^^^^^^^^^^^^^^^\n    ...<2 lines>...\n        self._is_soft,\n        ^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/_assertions.py\", line 50, in _record_soft_or_raise\n    raise error\nAssertionError: Locator expected to have count '11'\nActual value: 12 \nCall log:\n  - Expect \"to_have_count\" locator(\".line-numbers .line-number\") with timeout 5000ms\n  - waiting for locator(\".line-numbers .line-number\")\n    14 × locator resolved to 12 elements\n       - unexpected value \"12\"\n\n"
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc06_line_numbers_update_with_input",
+      "name": "test_tc06_line_numbers_update_with_input",
+      "status": "failed",
+      "duration_s": 5.337,
+      "details": "Traceback (most recent call last):\n  File \"/home/m0sni/sources/Aqueduct/labs/lab4/e2e/test_lab3.py\", line 108, in test_tc06_line_numbers_update_with_input\n    self.app.editor.expect_line_count(3)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^\n  File \"/home/m0sni/sources/Aqueduct/labs/lab4/e2e/pages.py\", line 52, in expect_line_count\n    expect(self.line_numbers).to_have_count(count)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\n  File \"/usr/lib/python3.14/site-packages/playwright/sync_api/_generated.py\", line 15249, in to_have_count\n    self._sync(\n    ~~~~~~~~~~^\n        self._impl_obj.to_have_count(count=count, timeout=to_milliseconds(timeout))\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/_sync_base.py\", line 124, in _sync\n    return task.result()\n           ~~~~~~~~~~~^^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/assertions.py\", line 474, in to_have_count\n    await self._expect_impl(\n    ...<5 lines>...\n    )\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/assertions.py\", line 122, in _expect_impl\n    _record_soft_or_raise(\n    ~~~~~~~~~~~~~~~~~~~~~^\n        AssertionError(\n        ^^^^^^^^^^^^^^^\n    ...<2 lines>...\n        self._is_soft,\n        ^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/_assertions.py\", line 50, in _record_soft_or_raise\n    raise error\nAssertionError: Locator expected to have count '3'\nActual value: 4 \nCall log:\n  - Expect \"to_have_count\" locator(\".line-numbers .line-number\") with timeout 5000ms\n  - waiting for locator(\".line-numbers .line-number\")\n    14 × locator resolved to 4 elements\n       - unexpected value \"4\"\n\n"
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc07_preview_updates_on_input",
+      "name": "test_tc07_preview_updates_on_input",
+      "status": "passed",
+      "duration_s": 0.393,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc08_parse_error_is_shown_in_errors_panel",
+      "name": "test_tc08_parse_error_is_shown_in_errors_panel",
+      "status": "passed",
+      "duration_s": 0.402,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc09_if_else_renders_both_branches",
+      "name": "test_tc09_if_else_renders_both_branches",
+      "status": "passed",
+      "duration_s": 0.469,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc10_nested_if_else_has_distinct_rows",
+      "name": "test_tc10_nested_if_else_has_distinct_rows",
+      "status": "passed",
+      "duration_s": 0.495,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc11_all_block_shapes_are_rendered",
+      "name": "test_tc11_all_block_shapes_are_rendered",
+      "status": "passed",
+      "duration_s": 0.399,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc12_arrow_tips_follow_entry_side",
+      "name": "test_tc12_arrow_tips_follow_entry_side",
+      "status": "passed",
+      "duration_s": 0.464,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc13_preview_is_svg_with_positive_viewbox",
+      "name": "test_tc13_preview_is_svg_with_positive_viewbox",
+      "status": "passed",
+      "duration_s": 0.523,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc14_linear_layout_centers_blocks_on_grid",
+      "name": "test_tc14_linear_layout_centers_blocks_on_grid",
+      "status": "passed",
+      "duration_s": 0.593,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc15_narrow_blocks_keep_valid_geometry",
+      "name": "test_tc15_narrow_blocks_keep_valid_geometry",
+      "status": "passed",
+      "duration_s": 0.697,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc16_size_parameters_update_symbols",
+      "name": "test_tc16_size_parameters_update_symbols",
+      "status": "passed",
+      "duration_s": 0.55,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc17_distance_and_line_width_update_preview",
+      "name": "test_tc17_distance_and_line_width_update_preview",
+      "status": "passed",
+      "duration_s": 0.785,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc18_non_numeric_parameter_is_highlighted",
+      "name": "test_tc18_non_numeric_parameter_is_highlighted",
+      "status": "passed",
+      "duration_s": 0.61,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc19_negative_parameter_is_rejected",
+      "name": "test_tc19_negative_parameter_is_rejected",
+      "status": "failed",
+      "duration_s": 5.524,
+      "details": "Traceback (most recent call last):\n  File \"/home/m0sni/sources/Aqueduct/labs/lab4/e2e/test_lab3.py\", line 300, in test_tc19_negative_parameter_is_rejected\n    self.app.parameters.expect_error(\"Size A\")\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"/home/m0sni/sources/Aqueduct/labs/lab4/e2e/pages.py\", line 92, in expect_error\n    expect(error).to_be_visible()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/usr/lib/python3.14/site-packages/playwright/sync_api/_generated.py\", line 14844, in to_be_visible\n    self._sync(\n    ~~~~~~~~~~^\n        self._impl_obj.to_be_visible(\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n            timeout=to_milliseconds(timeout), visible=visible\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        )\n        ^\n    )\n    ^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/_sync_base.py\", line 124, in _sync\n    return task.result()\n           ~~~~~~~~~~~^^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/assertions.py\", line 869, in to_be_visible\n    await self._expect_impl(\n    ...<5 lines>...\n    )\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/assertions.py\", line 122, in _expect_impl\n    _record_soft_or_raise(\n    ~~~~~~~~~~~~~~~~~~~~~^\n        AssertionError(\n        ^^^^^^^^^^^^^^^\n    ...<2 lines>...\n        self._is_soft,\n        ^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/_assertions.py\", line 50, in _record_soft_or_raise\n    raise error\nAssertionError: Locator expected to be visible\nActual value: None\nError: element(s) not found \nCall log:\n  - Expect \"to_be_visible\" locator(\"#units .validated-input\").first.locator(\".error\") with timeout 5000ms\n  - waiting for locator(\"#units .validated-input\").first.locator(\".error\")\n\nAria snapshot:\n- main:\n  - navigation: Editor Parameters\n  - text: Size A\n  - textbox: \"-20\"\n  - text: Size B\n  - textbox: \"30\"\n  - text: Horizontal distance\n  - textbox: \"48\"\n  - text: Vertical distance\n  - textbox: \"30\"\n  - text: Arrow offset\n  - textbox: \"2\"\n  - text: Line width\n  - textbox: \"0.4\"\n  - navigation: Preview Export\n  - img\n"
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc20_non_finite_parameter_is_rejected",
+      "name": "test_tc20_non_finite_parameter_is_rejected",
+      "status": "failed",
+      "duration_s": 5.59,
+      "details": "Traceback (most recent call last):\n  File \"/home/m0sni/sources/Aqueduct/labs/lab4/e2e/test_lab3.py\", line 313, in test_tc20_non_finite_parameter_is_rejected\n    self.app.parameters.expect_error(\"Size A\")\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"/home/m0sni/sources/Aqueduct/labs/lab4/e2e/pages.py\", line 92, in expect_error\n    expect(error).to_be_visible()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/usr/lib/python3.14/site-packages/playwright/sync_api/_generated.py\", line 14844, in to_be_visible\n    self._sync(\n    ~~~~~~~~~~^\n        self._impl_obj.to_be_visible(\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n            timeout=to_milliseconds(timeout), visible=visible\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        )\n        ^\n    )\n    ^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/_sync_base.py\", line 124, in _sync\n    return task.result()\n           ~~~~~~~~~~~^^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/assertions.py\", line 869, in to_be_visible\n    await self._expect_impl(\n    ...<5 lines>...\n    )\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/assertions.py\", line 122, in _expect_impl\n    _record_soft_or_raise(\n    ~~~~~~~~~~~~~~~~~~~~~^\n        AssertionError(\n        ^^^^^^^^^^^^^^^\n    ...<2 lines>...\n        self._is_soft,\n        ^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/_assertions.py\", line 50, in _record_soft_or_raise\n    raise error\nAssertionError: Locator expected to be visible\nActual value: None\nError: element(s) not found \nCall log:\n  - Expect \"to_be_visible\" locator(\"#units .validated-input\").first.locator(\".error\") with timeout 5000ms\n  - waiting for locator(\"#units .validated-input\").first.locator(\".error\")\n\nAria snapshot:\n- main:\n  - navigation: Editor Parameters\n  - text: Size A\n  - textbox: NaN\n  - text: Size B\n  - textbox: \"30\"\n  - text: Horizontal distance\n  - textbox: \"48\"\n  - text: Vertical distance\n  - textbox: \"30\"\n  - text: Arrow offset\n  - textbox: \"2\"\n  - text: Line width\n  - textbox: \"0.4\"\n  - navigation: Preview Export\n  - img\n"
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc21_tabs_switch_panels",
+      "name": "test_tc21_tabs_switch_panels",
+      "status": "passed",
+      "duration_s": 0.715,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc22_left_and_right_tabs_are_independent",
+      "name": "test_tc22_left_and_right_tabs_are_independent",
+      "status": "passed",
+      "duration_s": 0.587,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc23_latex_export_downloads_file",
+      "name": "test_tc23_latex_export_downloads_file",
+      "status": "passed",
+      "duration_s": 0.63,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc24_latex_export_uses_configured_units",
+      "name": "test_tc24_latex_export_uses_configured_units",
+      "status": "passed",
+      "duration_s": 0.766,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc25_latex_export_escapes_special_characters",
+      "name": "test_tc25_latex_export_escapes_special_characters",
+      "status": "failed",
+      "duration_s": 0.705,
+      "details": "Traceback (most recent call last):\n  File \"/home/m0sni/sources/Aqueduct/labs/lab4/e2e/test_lab3.py\", line 405, in test_tc25_latex_export_escapes_special_characters\n    self.assertIn(r\"100\\% of A\\_B \\& C\\#1 \\$5\", content)\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '100\\\\% of A\\\\_B \\\\& C\\\\#1 \\\\$5' not found in '\\\\documentclass[]{extarticle}\\n\\\\usepackage[a0paper,margin=1mm]{geometry}\\n\\\\usepackage[T2A]{fontenc}\\n\\\\usepackage[russian]{babel}\\n\\\\usepackage[]{tabularx}\\n\\\\usepackage{makecell}\\n\\\\usepackage{tikz}\\n\\\\usetikzlibrary{shapes.geometric, shapes.misc, arrows.meta, decorations.markings,positioning}\\n\\n\\\\newcommand{\\\\basicthin}{0.4mm}\\n\\\\newcommand{\\\\mc}[1]{\\\\makecell{#1}}\\n\\n\\\\newlength{\\\\sizea}\\n\\\\newlength{\\\\halfa}\\n\\\\newlength{\\\\quarta}\\n\\\\newlength{\\\\eigha}\\n\\\\setlength{\\\\sizea}{20mm}\\n\\n\\n\\\\newcommand{\\\\atob}{0.6666667} % MANUAL UPDATE\\n\\n\\\\setlength{\\\\halfa}{0.5\\\\sizea}\\n\\\\setlength{\\\\quarta}{0.25\\\\sizea}\\n\\\\setlength{\\\\eigha}{0.125\\\\sizea}\\n\\n\\\\newlength{\\\\sizeb}\\n\\\\newlength{\\\\halfb}\\n\\\\newlength{\\\\quartb}\\n\\\\setlength{\\\\sizeb}{30mm}\\n\\\\setlength{\\\\halfb}{0.5\\\\sizeb}\\n\\\\setlength{\\\\quartb}{0.25\\\\sizeb}\\n\\\\newlength{\\\\aroft}\\n\\\\setlength{\\\\aroft}{2mm}\\n\\n\\\\newlength{\\\\iowidth}\\n\\\\setlength{\\\\iowidth}{\\\\sizeb}\\n\\\\addtolength{\\\\iowidth}{-0.25\\\\sizea}\\n\\n\\\\newlength{\\\\nodedistance}\\n\\\\setlength{\\\\nodedistance}{30mm}\\n\\\\newlength{\\\\wnodedistance}\\n\\\\setlength{\\\\wnodedistance}{48mm}\\n% \\\\add\\n\\n\\\\tikzstyle{arrow} = [arrows = {-Triangle[angle=30:6pt 3]}, %Circle[length=6pt]},\\nline width=\\\\basicthin]\\n\\\\tikzstyle{line} = [arrows = {-},\\nline width=\\\\basicthin]\\n\\\\tikzstyle{dothead} = [arrows = {-Triangle[angle=30:6pt 3]Circle[length=6pt,sep=-3pt]},\\nline width=\\\\basicthin]\\n\\n% ГОСТ w=b, h=.5a, r=.25a\\n\\\\tikzstyle{term} = [rectangle, rounded corners=\\\\quarta,\\nminimum height=\\\\halfa, text width=\\\\sizeb,\\ntext centered, draw=black] \\n\\n% ГОСТ w=(b-.25a) h=a tan(a)=4\\n\\\\tikzstyle{io} = [trapezium,\\ntrapezium left angle=76, trapezium right angle=104,\\ntext height=\\\\halfa, text depth=\\\\halfa, text width=\\\\iowidth,\\ntext centered, draw=black]\\n\\n\\\\tikzstyle{loopend} = [chamfered rectangle, \\nchamfered rectangle corners={south east, south west},\\nchamfered rectangle angle=60, chamfered rectangle sep=10pt,\\nminimum height=\\\\sizea, text width=\\\\sizeb,\\ntext centered, draw=black]\\n\\n\\\\tikzstyle{loopbeg} = [chamfered rectangle, \\nchamfered rectangle corners={north east, north west},\\nchamfered rectangle angle=60, chamfered rectangle sep=10pt,\\nminimum height=\\\\sizea, text width=\\\\sizeb,\\ntext centered, draw=black]\\n\\n\\\\tikzstyle{instr} = [rectangle, minimum width=\\\\sizeb,\\ntext width=\\\\sizeb, minimum height=\\\\sizea,\\ninner sep=0pt, text centered,draw=black]\\n\\n\\\\tikzstyle{decision} = [diamond,\\naspect=\\\\atob, text width=\\\\sizeb, minimum height=\\\\sizea,\\ninner sep=0pt, text centered, draw=black]\\n\\n\\n\\\\begin{document}\\n\\\\pagestyle{empty}\\n\\n\\\\begin{center}\\n    % \\\\section*{\\\\fontsize{30}{30}\\\\selectfont  Блок-схема}\\n    \\\\vspace*{1cm}\\n\\\\begin{tikzpicture}[node distance={\\\\nodedistance and \\\\wnodedistance}, line width=\\\\basicthin,on grid]\\n\\n\\\\node (n1) at (0\\\\wnodedistance, -0\\\\nodedistance) [instr,] {100% of A_B & C#1 $5};\\n\\\\end{tikzpicture}\\n\\\\end{center}\\n\\\\end{document} \\n'\n"
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc26_svg_export_downloads_file",
+      "name": "test_tc26_svg_export_downloads_file",
+      "status": "passed",
+      "duration_s": 0.601,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc27_custom_export_base_name",
+      "name": "test_tc27_custom_export_base_name",
+      "status": "passed",
+      "duration_s": 0.867,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc28_empty_export_name_falls_back_to_flowchart",
+      "name": "test_tc28_empty_export_name_falls_back_to_flowchart",
+      "status": "passed",
+      "duration_s": 0.702,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc29_theme_follows_system_preference",
+      "name": "test_tc29_theme_follows_system_preference",
+      "status": "passed",
+      "duration_s": 0.545,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc30_hundred_blocks_render_within_budget",
+      "name": "test_tc30_hundred_blocks_render_within_budget",
+      "status": "passed",
+      "duration_s": 4.384,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc31_1024_layout_has_no_overflow",
+      "name": "test_tc31_1024_layout_has_no_overflow",
+      "status": "failed",
+      "duration_s": 0.941,
+      "details": "Traceback (most recent call last):\n  File \"/home/m0sni/sources/Aqueduct/labs/lab4/e2e/test_lab3.py\", line 518, in test_tc31_1024_layout_has_no_overflow\n    self.assertTrue(fits, metrics)\n    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\nAssertionError: False is not true : {'scrollWidth': 1024, 'clientWidth': 1024, 'scrollHeight': 1271, 'clientHeight': 768}\n"
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc32_initial_preview_matches_sample",
+      "name": "test_tc32_initial_preview_matches_sample",
+      "status": "failed",
+      "duration_s": 5.376,
+      "details": "Traceback (most recent call last):\n  File \"/home/m0sni/sources/Aqueduct/labs/lab4/e2e/test_lab3.py\", line 525, in test_tc32_initial_preview_matches_sample\n    self.app.preview.expect_block_texts(SAMPLE_TEXTS)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"/home/m0sni/sources/Aqueduct/labs/lab4/e2e/pages.py\", line 155, in expect_block_texts\n    expect(self.blocks).to_have_count(len(texts))\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\n  File \"/usr/lib/python3.14/site-packages/playwright/sync_api/_generated.py\", line 15249, in to_have_count\n    self._sync(\n    ~~~~~~~~~~^\n        self._impl_obj.to_have_count(count=count, timeout=to_milliseconds(timeout))\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/_sync_base.py\", line 124, in _sync\n    return task.result()\n           ~~~~~~~~~~~^^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/assertions.py\", line 474, in to_have_count\n    await self._expect_impl(\n    ...<5 lines>...\n    )\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/assertions.py\", line 122, in _expect_impl\n    _record_soft_or_raise(\n    ~~~~~~~~~~~~~~~~~~~~~^\n        AssertionError(\n        ^^^^^^^^^^^^^^^\n    ...<2 lines>...\n        self._is_soft,\n        ^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/usr/lib/python3.14/site-packages/playwright/_impl/_assertions.py\", line 50, in _record_soft_or_raise\n    raise error\nAssertionError: Locator expected to have count '8'\nActual value: 0 \nCall log:\n  - Expect \"to_have_count\" locator(\"#flowchart-preview .block-text\") with timeout 5000ms\n  - waiting for locator(\"#flowchart-preview .block-text\")\n    14 × locator resolved to 0 elements\n       - unexpected value \"0\"\n\n"
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc33_empty_flowchart_does_not_export_file",
+      "name": "test_tc33_empty_flowchart_does_not_export_file",
+      "status": "failed",
+      "duration_s": 0.666,
+      "details": "Traceback (most recent call last):\n  File \"/home/m0sni/sources/Aqueduct/labs/lab4/e2e/test_lab3.py\", line 540, in test_tc33_empty_flowchart_does_not_export_file\n    self.assertIsNone(anchor.get_attribute(\"href\"))\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 'blob:http://127.0.0.1:8124/a600d96d-53bd-4a14-9c2e-ac6142445ad1' is not None\n"
+    }
+  ]
+}

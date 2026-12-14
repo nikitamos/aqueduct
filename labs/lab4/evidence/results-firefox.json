@@ -1,0 +1,343 @@
+{
+  "browser": "firefox",
+  "base_url": "http://127.0.0.1:45271/",
+  "headless": true,
+  "started_at": "2026-12-14T13:26:45",
+  "total": 47,
+  "passed": 47,
+  "failed": 0,
+  "skipped": 0,
+  "pass_rate": 100.0,
+  "duration_s": 42.872,
+  "tests": [
+    {
+      "id": "test_lab3.TestCases.test_tc01_valid_dsl_with_all_statements_renders",
+      "name": "test_tc01_valid_dsl_with_all_statements_renders",
+      "status": "passed",
+      "duration_s": 2.06,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc02_empty_source_reports_empty_state",
+      "name": "test_tc02_empty_source_reports_empty_state",
+      "status": "passed",
+      "duration_s": 1.027,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc03_parse_error_contains_position_and_message",
+      "name": "test_tc03_parse_error_contains_position_and_message",
+      "status": "passed",
+      "duration_s": 0.583,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc04_parse_error_reports_correct_line",
+      "name": "test_tc04_parse_error_reports_correct_line",
+      "status": "passed",
+      "duration_s": 0.593,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc05_initial_line_numbers_match_sample",
+      "name": "test_tc05_initial_line_numbers_match_sample",
+      "status": "passed",
+      "duration_s": 0.976,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc06_line_numbers_update_with_input",
+      "name": "test_tc06_line_numbers_update_with_input",
+      "status": "passed",
+      "duration_s": 0.704,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc07_preview_updates_on_input",
+      "name": "test_tc07_preview_updates_on_input",
+      "status": "passed",
+      "duration_s": 0.601,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc08_parse_error_is_shown_in_errors_panel",
+      "name": "test_tc08_parse_error_is_shown_in_errors_panel",
+      "status": "passed",
+      "duration_s": 0.539,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc09_if_else_renders_both_branches",
+      "name": "test_tc09_if_else_renders_both_branches",
+      "status": "passed",
+      "duration_s": 0.767,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc10_nested_if_else_has_distinct_rows",
+      "name": "test_tc10_nested_if_else_has_distinct_rows",
+      "status": "passed",
+      "duration_s": 1.13,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc11_all_block_shapes_are_rendered",
+      "name": "test_tc11_all_block_shapes_are_rendered",
+      "status": "passed",
+      "duration_s": 0.785,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc12_arrow_tips_follow_entry_side",
+      "name": "test_tc12_arrow_tips_follow_entry_side",
+      "status": "passed",
+      "duration_s": 1.106,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc13_preview_is_svg_with_positive_viewbox",
+      "name": "test_tc13_preview_is_svg_with_positive_viewbox",
+      "status": "passed",
+      "duration_s": 0.942,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc14_linear_layout_centers_blocks_on_grid",
+      "name": "test_tc14_linear_layout_centers_blocks_on_grid",
+      "status": "passed",
+      "duration_s": 0.709,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc15_narrow_blocks_keep_valid_geometry",
+      "name": "test_tc15_narrow_blocks_keep_valid_geometry",
+      "status": "passed",
+      "duration_s": 1.008,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc16_size_parameters_update_symbols",
+      "name": "test_tc16_size_parameters_update_symbols",
+      "status": "passed",
+      "duration_s": 0.964,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc17_distance_and_line_width_update_preview",
+      "name": "test_tc17_distance_and_line_width_update_preview",
+      "status": "passed",
+      "duration_s": 0.809,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc18_non_numeric_parameter_is_highlighted",
+      "name": "test_tc18_non_numeric_parameter_is_highlighted",
+      "status": "passed",
+      "duration_s": 0.715,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc19_negative_parameter_is_rejected",
+      "name": "test_tc19_negative_parameter_is_rejected",
+      "status": "passed",
+      "duration_s": 0.639,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc20_non_finite_parameter_is_rejected",
+      "name": "test_tc20_non_finite_parameter_is_rejected",
+      "status": "passed",
+      "duration_s": 1.088,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc21_tabs_switch_panels",
+      "name": "test_tc21_tabs_switch_panels",
+      "status": "passed",
+      "duration_s": 1.284,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc22_left_and_right_tabs_are_independent",
+      "name": "test_tc22_left_and_right_tabs_are_independent",
+      "status": "passed",
+      "duration_s": 1.024,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc23_latex_export_downloads_file",
+      "name": "test_tc23_latex_export_downloads_file",
+      "status": "passed",
+      "duration_s": 1.123,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc24_latex_export_uses_configured_units",
+      "name": "test_tc24_latex_export_uses_configured_units",
+      "status": "passed",
+      "duration_s": 1.158,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc25_latex_export_escapes_special_characters",
+      "name": "test_tc25_latex_export_escapes_special_characters",
+      "status": "passed",
+      "duration_s": 0.721,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc26_svg_export_downloads_file",
+      "name": "test_tc26_svg_export_downloads_file",
+      "status": "passed",
+      "duration_s": 0.764,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc27_custom_export_base_name",
+      "name": "test_tc27_custom_export_base_name",
+      "status": "passed",
+      "duration_s": 0.834,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc28_empty_export_name_falls_back_to_flowchart",
+      "name": "test_tc28_empty_export_name_falls_back_to_flowchart",
+      "status": "passed",
+      "duration_s": 0.848,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc29_theme_follows_system_preference",
+      "name": "test_tc29_theme_follows_system_preference",
+      "status": "passed",
+      "duration_s": 0.819,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc30_hundred_blocks_render_within_budget",
+      "name": "test_tc30_hundred_blocks_render_within_budget",
+      "status": "passed",
+      "duration_s": 1.264,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc31_1024_layout_has_no_overflow",
+      "name": "test_tc31_1024_layout_has_no_overflow",
+      "status": "passed",
+      "duration_s": 0.865,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc32_initial_preview_matches_sample",
+      "name": "test_tc32_initial_preview_matches_sample",
+      "status": "passed",
+      "duration_s": 0.768,
+      "details": ""
+    },
+    {
+      "id": "test_lab3.TestCases.test_tc33_empty_flowchart_does_not_export_file",
+      "name": "test_tc33_empty_flowchart_does_not_export_file",
+      "status": "passed",
+      "duration_s": 0.885,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestInteractiveElements.test_favicon_is_declared_and_available",
+      "name": "test_favicon_is_declared_and_available",
+      "status": "passed",
+      "duration_s": 0.724,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestInteractiveElements.test_tabs_and_buttons_are_clickable_and_focusable",
+      "name": "test_tabs_and_buttons_are_clickable_and_focusable",
+      "status": "passed",
+      "duration_s": 0.943,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestLayout.test_layout_fits_supported_widths",
+      "name": "test_layout_fits_supported_widths",
+      "status": "passed",
+      "duration_s": 0.923,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestLayout.test_mobile_emulation_is_usable",
+      "name": "test_mobile_emulation_is_usable",
+      "status": "passed",
+      "duration_s": 1.828,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestLayout.test_page_zoom_keeps_content_accessible",
+      "name": "test_page_zoom_keeps_content_accessible",
+      "status": "passed",
+      "duration_s": 0.676,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestNetworkAndSecurity.test_application_has_no_backend_api_calls",
+      "name": "test_application_has_no_backend_api_calls",
+      "status": "passed",
+      "duration_s": 1.541,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestNetworkAndSecurity.test_application_stores_no_credentials",
+      "name": "test_application_stores_no_credentials",
+      "status": "passed",
+      "duration_s": 0.901,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestNetworkAndSecurity.test_error_message_has_no_internal_paths",
+      "name": "test_error_message_has_no_internal_paths",
+      "status": "passed",
+      "duration_s": 0.626,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestNetworkAndSecurity.test_error_panel_does_not_execute_markup",
+      "name": "test_error_panel_does_not_execute_markup",
+      "status": "passed",
+      "duration_s": 0.533,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestNetworkAndSecurity.test_markup_in_user_text_is_escaped",
+      "name": "test_markup_in_user_text_is_escaped",
+      "status": "passed",
+      "duration_s": 0.585,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestNetworkAndSecurity.test_no_404_and_no_console_errors_during_use",
+      "name": "test_no_404_and_no_console_errors_during_use",
+      "status": "passed",
+      "duration_s": 0.946,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestRealData.test_hundred_blocks_fit_supported_width",
+      "name": "test_hundred_blocks_fit_supported_width",
+      "status": "passed",
+      "duration_s": 0.774,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestRealData.test_long_error_line_wraps_without_page_overflow",
+      "name": "test_long_error_line_wraps_without_page_overflow",
+      "status": "passed",
+      "duration_s": 0.949,
+      "details": ""
+    },
+    {
+      "id": "test_lab4.TestRealData.test_long_short_and_empty_strings",
+      "name": "test_long_short_and_empty_strings",
+      "status": "passed",
+      "duration_s": 0.821,
+      "details": ""
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+newman
+
+Aqueduct / Caelus — static deployment contract
+
+❏ Static deployment
+↳ GET / returns the SPA shell
+  GET http://127.0.0.1:8125/ [200 OK, 1.47kB, 17ms]
+  ✓  status is 200
+  ✓  content type is HTML
+  ✓  SPA mount point is present
+  ✓  application title is present
+  ✓  response is fast enough for a static asset
+
+↳ GET /favicon.svg returns an icon
+  GET http://127.0.0.1:8125/favicon.svg [200 OK, 729B, 5ms]
+  ✓  status is 200
+  ✓  content type is SVG
+  ✓  body is an SVG document
+
+↳ GET /index.html returns the same shell
+  GET http://127.0.0.1:8125/index.html [200 OK, 1.47kB, 2ms]
+  ✓  status is 200
+  ✓  mount point is present
+
+❏ Negative checks and absent API
+↳ GET /does-not-exist returns 404 without internals
+  GET http://127.0.0.1:8125/does-not-exist [404 File not found, 646B, 3ms]
+  ✓  status is 404
+  ✓  no stack trace
+  ✓  no server filesystem paths
+
+↳ GET /api/health is not implemented
+  GET http://127.0.0.1:8125/api/health [404 File not found, 646B, 4ms]
+  ✓  no API endpoint
+  ✓  no stack trace
+  ✓  no filesystem path
+
+↳ POST /api/login is not implemented (no auth flow)
+  POST http://127.0.0.1:8125/api/login [501 Unsupported method ('POST'), 681B, 3ms]
+  ✓  no login endpoint
+  ✓  response contains no token
+
+↳ GET /api/users/124 is not implemented (no IDOR target)
+  GET http://127.0.0.1:8125/api/users/124 [404 File not found, 646B, 2ms]
+  ✓  no user resource
+  ✓  no user data leaked
+  ✓  no stack trace
+
+┌─────────────────────────┬─────────────────┬─────────────────┐
+│                         │        executed │          failed │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│              iterations │               1 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│                requests │               7 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│            test-scripts │               7 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│      prerequest-scripts │               0 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│              assertions │              21 │               0 │
+├─────────────────────────┴─────────────────┴─────────────────┤
+│ total run duration: 133ms                                   │
+├─────────────────────────────────────────────────────────────┤
+│ total data received: 4.96kB (approx)                        │
+├─────────────────────────────────────────────────────────────┤
+│ average response time: 5ms [min: 2ms, max: 17ms, s.d.: 4ms] │
+└─────────────────────────────────────────────────────────────┘

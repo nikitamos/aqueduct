@@ -34,6 +34,33 @@ fn mm(value: f32) -> String {
     format!("{value}mm")
 }
 
+/// Escapes characters that have a special meaning in LaTeX text mode.
+///
+/// Labels come from user-provided DSL strings and may contain `%`, `_`, `&`,
+/// `#`, `$`, braces, `~` or `^`. Without escaping, a label such as `100%` would
+/// comment out the rest of the generated line and break the exported document.
+fn escape_latex(text: &str) -> String {
+    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut escaped = String::with_capacity(normalized.len());
+    for character in normalized.chars() {
+        match character {
+            '\\' => escaped.push_str(r"\textbackslash{}"),
+            '&' => escaped.push_str(r"\&"),
+            '%' => escaped.push_str(r"\%"),
+            '$' => escaped.push_str(r"\$"),
+            '#' => escaped.push_str(r"\#"),
+            '_' => escaped.push_str(r"\_"),
+            '{' => escaped.push_str(r"\{"),
+            '}' => escaped.push_str(r"\}"),
+            '~' => escaped.push_str(r"\textasciitilde{}"),
+            '^' => escaped.push_str(r"\textasciicircum{}"),
+            '\n' => escaped.push(' '),
+            other => escaped.push(other),
+        }
+    }
+    escaped
+}
+
 /// Renders the LaTeX preamble with the user-provided unit configuration.
 ///
 /// The `.tex.in` template contains the default values from [`UnitConfig`];
@@ -218,7 +245,7 @@ impl<W: Write> LaTeXRenderer<W> {
     }
     #[inline(always)]
     fn close_options_and_finalize(&mut self, block: Block) -> std::io::Result<()> {
-        writeln!(self.out_stream, "] {{{}}};", block.text)
+        writeln!(self.out_stream, "] {{{}}};", escape_latex(&block.text))
     }
     pub fn open(out_stream: W) -> Self {
         Self::open_with_units(out_stream, &UnitConfig::default())
@@ -616,5 +643,44 @@ mod tests {
         // Assert
         assert_eq!(id, 17);
         assert_eq!(port, "");
+    }
+
+    #[test]
+    fn latex_special_characters_are_escaped() {
+        // Arrange
+        let text = r"100% of A_B & C#1 $5 {x} ~y ^z \end";
+
+        // Act
+        let escaped = escape_latex(text);
+
+        // Assert
+        assert_eq!(
+            escaped,
+            r"100\% of A\_B \& C\#1 \$5 \{x\} \textasciitilde{}y \textasciicircum{}z \textbackslash{}end"
+        );
+    }
+
+    #[test]
+    fn multiline_labels_stay_on_one_tex_line() {
+        // Act
+        let escaped = escape_latex("first\nsecond\r\nthird");
+
+        // Assert
+        assert_eq!(escaped, "first second third");
+    }
+
+    #[test]
+    fn exported_node_text_is_escaped() {
+        // Act
+        let output = render_with(None, |renderer| {
+            let mut special = block(3, BlockShape::Rect);
+            special.text = "100% & more".to_string();
+            renderer
+                .add_block(Location::Grid { x: 0.0, y: 0.0 }, special)
+                .unwrap();
+        });
+
+        // Assert
+        assert!(output.contains(r"{100\% \& more};"));
     }
 }
