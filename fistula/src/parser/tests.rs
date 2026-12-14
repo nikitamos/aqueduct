@@ -339,6 +339,7 @@ mod parse_string {
     fn error_exposes_source_offset_and_input() {
         // Arrange
         let source = "term \"ok\"\n?";
+
         let error = parse_string(source).expect_err("source must be invalid");
 
         // Act / Assert
