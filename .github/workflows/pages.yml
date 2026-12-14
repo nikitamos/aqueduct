@@ -4,7 +4,7 @@ on:
       workflows: CI
       types:
         - completed
-      branches: [master]
+      branches: [master, labs]
     workflow_dispatch: 
 
 
